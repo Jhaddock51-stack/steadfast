@@ -1,0 +1,89 @@
+{
+  "expo": {
+    "name": "Steadfast",
+    "slug": "steadfast",
+    "scheme": "steadfast",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "ios",
+      "web"
+    ],
+    "ios": {
+      "bundleIdentifier": "app.steadfastfasting.ios",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyCollectedDataTypes": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1",
+              "1C8F.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          }
+        ]
+      }
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "17.0"
+          }
+        }
+      ],
+      "expo-notifications",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "app.steadfastfasting.ios.widgets",
+          "groupIdentifier": "group.app.steadfastfasting.ios",
+          "widgets": [
+            {
+              "name": "Countdown",
+              "displayName": "Countdown",
+              "description": "Time until you eat, and your day of the fast",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              },
+              "android": null
+            },
+            {
+              "name": "Checklist",
+              "displayName": "Checklist",
+              "description": "Tick off today without opening the app",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium",
+                  "systemLarge"
+                ]
+              },
+              "android": null
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}

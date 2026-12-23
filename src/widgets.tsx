@@ -1,0 +1,89 @@
+import { Button, Circle, Gauge, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { accessibilityLabel, buttonStyle, containerBackground, font, foregroundStyle, frame, gaugeStyle, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, scaleEffect, strikethrough, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
+import { createWidget, type WidgetEnvironment } from 'expo-widgets';
+import type { ChecklistProps, CountdownProps } from './plan';
+
+// A widget runs apart from the app: everything it needs stands inside its function or comes in as props.
+
+const CountdownView = (p: CountdownProps, env: WidgetEnvironment) => {
+  'widget';
+  const f = env.widgetFamily, white = '#FFFFFF', soft = '#FFFFFFD9';
+  const ground = p.phase === 'eat' ? '#C9371C' : '#1D46E8';
+  const live = p.end > 0;
+  const time = (size: number) => live
+    ? <Text timerInterval={{ lower: new Date(p.from), upper: new Date(p.end) }} countsDown modifiers={[font({ size, weight: 'heavy' }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.6), multilineTextAlignment('leading'), foregroundStyle(white)]} />
+    : <Text modifiers={[font({ size, weight: 'heavy' }), lineLimit(1), minimumScaleFactor(0.6), foregroundStyle(white)]}>{p.big}</Text>;
+  const inRing = p.phase === 'prep' || p.phase === 'none' ? '' : String(p.day);
+
+  if (f === 'accessoryInline') return <Text modifiers={[containerBackground('#00000000', 'widget')]}>{p.phase === 'fast' || p.phase === 'eat' ? `Day ${p.day}: ${p.phase === 'eat' ? 'eat u' + p.line.slice(1) : 'eat at ' + p.line.split(' to ')[0]}` : p.label + ' ' + p.big}</Text>;
+  if (f === 'accessoryCircular') return (
+    <Gauge value={p.part} currentValueLabel={<Text>{inRing || p.big.split(' ')[0]}</Text>} modifiers={[gaugeStyle('circularCapacity'), containerBackground('#00000000', 'widget'), widgetURL('steadfast://today')]} />
+  );
+  if (f === 'accessoryRectangular') return (
+    <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget'), widgetURL('steadfast://today')]}>
+      <Text modifiers={[font({ size: 14, weight: 'semibold' }), lineLimit(1)]}>{p.label}</Text>
+      {live ? <Text timerInterval={{ lower: new Date(p.from), upper: new Date(p.end) }} countsDown modifiers={[font({ size: 20, weight: 'bold' }), monospacedDigit(), lineLimit(1)]} /> : <Text modifiers={[font({ size: 20, weight: 'bold' }), lineLimit(1)]}>{p.big}</Text>}
+      <Text modifiers={[font({ size: 13 }), lineLimit(1), minimumScaleFactor(0.7)]}>{p.meal || p.line}</Text>
+    </VStack>
+  );
+  const ring = (scale: number, size: number) => (
+    <Gauge value={p.part} currentValueLabel={<Text modifiers={[font({ size: 20, weight: 'heavy' }), foregroundStyle(white)]}>{inRing || ' '}</Text>}
+      modifiers={[gaugeStyle('circularCapacity'), tint(white), scaleEffect(scale), frame({ width: size, height: size }), accessibilityLabel(`Day ${p.day} of ${p.total}`)]} />
+  );
+  if (f === 'systemSmall') return (
+    <VStack alignment="leading" spacing={2} modifiers={[containerBackground(ground, 'widget'), widgetURL('steadfast://today')]}>
+      {ring(0.95, 56)}
+      <Spacer />
+      <Text modifiers={[font({ size: 14, weight: 'medium' }), foregroundStyle(soft), lineLimit(1)]}>{p.label}</Text>
+      {time(27)}
+    </VStack>
+  );
+  return (
+    <HStack spacing={20} modifiers={[containerBackground(ground, 'widget'), widgetURL('steadfast://today')]}>
+      {ring(1.75, 104)}
+      <VStack alignment="leading" spacing={3}>
+        <Text modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(soft), lineLimit(1)]}>{p.label}</Text>
+        {time(32)}
+        <Text modifiers={[font({ size: 14 }), foregroundStyle(soft), lineLimit(1), minimumScaleFactor(0.8)]}>{p.line}</Text>
+        {p.meal ? <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(white), lineLimit(2)]}>{p.meal}</Text> : null}
+      </VStack>
+      <Spacer />
+    </HStack>
+  );
+};
+
+const ChecklistView = (p: ChecklistProps, env: WidgetEnvironment) => {
+  'widget';
+  const large = env.widgetFamily === 'systemLarge', max = large ? 9 : 8, tight = !large && p.items.length > 6, dark = env.colorScheme === 'dark';
+  const ink = dark ? '#F4F5F8' : '#11131A', dim = dark ? '#A9AEBC' : '#565B69', blue = dark ? '#8FA6FF' : '#1D46E8';
+  const items = p.items.slice(0, max), left = p.items.filter(x => !p.done[x.k]).length;
+  const row = (x: { k: string; n: string }) => (
+    <Button key={x.k} target={x.k} onPress={() => ({ done: { ...p.done, [x.k]: !p.done[x.k] } })} modifiers={[buttonStyle('plain'), accessibilityLabel(x.n + (p.done[x.k] ? ', done' : ', not done'))]}>
+      <HStack spacing={8} modifiers={[frame({ height: large ? 30 : tight ? 25 : 31 })]}>
+        <Image systemName={p.done[x.k] ? 'checkmark.circle.fill' : 'circle'} size={tight ? 19 : 21} color={p.done[x.k] ? blue : dim} />
+        <Text modifiers={[font({ size: tight ? 15 : 16, weight: 'semibold' }), foregroundStyle(p.done[x.k] ? dim : ink), strikethrough({ isActive: !!p.done[x.k], pattern: 'solid' }), lineLimit(1), minimumScaleFactor(0.75)]}>{x.n}</Text>
+        <Spacer />
+      </HStack>
+    </Button>
+  );
+  const half = Math.ceil(items.length / 2);
+  return (
+    <VStack alignment="leading" spacing={large ? 6 : tight ? 2 : 4} modifiers={[containerBackground(dark ? '#101217' : '#FFFFFF', 'widget'), widgetURL('steadfast://today')]}>
+      <HStack>
+        <Text modifiers={[font({ size: 16, weight: 'heavy' }), foregroundStyle(blue), lineLimit(1)]}>{p.title}</Text>
+        <Spacer />
+        {p.items.length ? <Text modifiers={[font({ size: 14, weight: 'medium' }), foregroundStyle(dim)]}>{left ? left + ' left' : 'All done'}</Text> : null}
+      </HStack>
+      {large ? items.map(row) : (
+        <HStack alignment="top" spacing={14}>
+          <VStack alignment="leading" spacing={0}>{items.slice(0, half).map(row)}</VStack>
+          <VStack alignment="leading" spacing={0}>{items.slice(half).map(row)}</VStack>
+        </HStack>
+      )}
+      <Spacer />
+    </VStack>
+  );
+};
+
+export const Countdown = createWidget<CountdownProps>('Countdown', CountdownView, { phase: 'none', label: 'Steadfast', big: 'Set up', from: 0, end: 0, part: 0, line: 'Open the app to plan a fast', meal: '', day: 0, total: 0 });
+export const Checklist = createWidget<ChecklistProps>('Checklist', ChecklistView, { day: '', title: 'Set up your plan in Steadfast', items: [], done: {}, base: {} });

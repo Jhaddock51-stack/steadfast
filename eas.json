@@ -1,0 +1,21 @@
+{
+  "cli": {
+    "version": ">=16.0.0",
+    "appVersionSource": "remote",
+    "requireCommit": false
+  },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "distribution": "store"
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appName": "Steadfast Fasting Planner",
+        "language": "en-US"
+      }
+    }
+  }
+}
