@@ -5,10 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { portion, showKg, tooLight } from './body';
 import { Targets, targetsOf, WeightCard } from './BodyUI';
 import { DaySheet, NoteList } from './DayUI';
-import { Guidelines } from './GuideUI';
+import { FaithRows } from './FaithUI';
+import { Guidelines, Week } from './GuideUI';
 import { Favorites, FoodSheet, MadeLine, PlateLine, type Look } from './FoodUI';
 import { Pick } from './Pick';
-import { add, ALLERGY, clock, dayDate, diff, doneCount, fmt, groceries, habitsOf, isFood, iso, leadIn, level, mealsFor, mins, momentAt, PROT, remKinds, rules, SCHED, span, stage, STYLE, WHY, windowOf, type Meal, type Plan, type Reminders, type State } from './plan';
+import { add, ALLERGY, clock, dayDate, diff, doneCount, fmt, groceries, habitsOf, isFood, iso, level, mealsFor, mins, momentAt, PROT, remKinds, rules, SCHED, span, stage, STYLE, WHY, windowOf, type Meal, type Plan, type Reminders, type State } from './plan';
 import { BLUE, Btn, CORAL, Note, Ring, Row, st, T, useTheme } from './ui';
 
 type Set = (f: (s: State) => State) => void;
@@ -49,15 +50,15 @@ export function Today({ s, set, now, next, toRest }: { s: State; set: Set; now: 
         {sg === 'done' ? <><H2>{`You finished ${p.days} days`}</H2>
           <T>{food && p.sched === 'omad' ? 'A good next step is two meals a day, which makes it easier to eat enough. If you plan to stay on this way of eating, ask your doctor about routine blood work, including cholesterol.' : 'Keep the habits that helped, or set up another plan.'}</T>
           {food ? <T style={{ marginTop: 10 }}>Bring back other foods gradually over a few days.</T> : null}<Btn label="Set up what's next" onPress={next} style={{ marginTop: 16 }} /></>
-        : <>{food && tooLight(p.body, s.weights) ? <Note><T v="b">Your fast is on hold.</T><T style={{ fontSize: 15 }}>Your weight is below the healthy range for your height. Eat regular meals and talk with a doctor. You can keep going with a fast that isn't about food.</T><Btn label="Switch to a non-food fast" onPress={toRest} style={{ marginTop: 8 }} /></Note> : null}<H2>{sg === 'prep' ? "Today's lead-in" : 'Today'}</H2>{sg === 'prep' ? <Note>{leadIn(p, -i)}</Note> : null}
+        : <>{food && tooLight(p.body, s.weights) ? <Note><T v="b">Your fast is on hold.</T><T style={{ fontSize: 15 }}>Your weight is below the healthy range for your height. Eat regular meals and talk with a doctor. You can keep going with a fast that isn't about food.</T><Btn label="Switch to a non-food fast" onPress={toRest} style={{ marginTop: 8 }} /></Note> : null}<H2>Today</H2>
           {habitsOf(p).filter(h => sg === 'on' || h.k !== 'give').map(h => <Row key={h.k} on={!!log.h?.[h.k]} label={h.n} onPress={() => setTick(set, t, h.k)} />)}
           {food && sg === 'on' && m.phase !== 'done' ? <Btn quiet label={log.stop ? "Resume today's fast" : 'I need to eat now'} style={{ marginTop: 16, alignSelf: 'flex-start' }} onPress={() => set(o => ({ ...o, log: { ...o.log, [t]: { ...o.log[t], stop: !o.log[t]?.stop } } }))} /> : null}
           {log.stop ? <Note><T v="b">Go ahead and eat.</T><T style={{ fontSize: 15 }}>Listening to your body is part of doing this well, and the plan carries on tomorrow. If you feel faint, sit down and don't drive. Get medical care if you fainted, feel confused, have chest pain or a racing heartbeat, or keep vomiting.</T></Note> : null}</>}
+        <FaithRows s={s} set={set} now={now} />{sg === 'done' ? null : <Guidelines s={s} now={now} />}
         {food && p.body && sg !== 'done' && !tooLight(p.body, s.weights) ? <><H2>{sg === 'prep' ? 'Your daily targets' : "Today's targets"}</H2><Targets s={s} /></> : null}
         {food && sg === 'on' ? <><H2>{w.meals > 1 ? "Today's meals" : "Today's meal"}</H2>{mealsFor(s, t).map(x => <MealCard key={x.id} m={x} set={set} s={s} />)}</> : null}
         <H2>Notes</H2><TextInput accessibilityLabel="Notes for today" multiline maxLength={2000} placeholder="How today went" placeholderTextColor={c.dim} value={log.note || ''} onChangeText={v => set(o => ({ ...o, log: { ...o.log, [t]: { ...o.log[t], note: v } } }))} style={{ backgroundColor: c.card, color: c.ink, borderRadius: 14, padding: 14, minHeight: 100, fontSize: 16, textAlignVertical: 'top' }} />
         <Btn quiet label="Look back at past days" onPress={() => look(add(t, -1))} style={{ marginTop: 12, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}
-        {sg === 'done' ? null : <Guidelines s={s} now={now} />}
       </View>
     </ScrollView>
   );
@@ -88,7 +89,7 @@ export function Progress({ s, set, now, onEdit }: { s: State; set: Set; now: Dat
         <Pressable key={k} disabled={!on} accessibilityRole="button" accessibilityLabel={`${fmt(d, { month: 'long', day: 'numeric' })}, ${doneCount(s, d)} of ${H.length} habits`} onPress={() => choose(d)} style={{ flex: 1, aspectRatio: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.55, backgroundColor: [c.card, c.l1, c.l2, BLUE][l], borderWidth: d === pick ? 3 : 0, borderColor: c.ink }}><T v="b" color={l === 3 ? '#FFF' : l === 2 ? c.l2ink : c.ink}>{dayDate(d).getDate()}</T></Pressable>); })}</View>)}
       <T v="s" dim>Darker days have more habits ticked.</T>
       {pick ? <><H2>{fmt(pick, { weekday: 'long', month: 'long', day: 'numeric' })}</H2>{H.map(h => <Row key={h.k} on={!!s.log[pick]?.h?.[h.k]} label={h.n} onPress={() => setTick(set, pick, h.k)} />)}{s.log[pick]?.note ? <Note>{s.log[pick].note!}</Note> : null}<Btn quiet label="Open this day" onPress={() => look(pick)} style={{ marginTop: 14, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}<NoteList s={s} now={now} set={set} />
-        <H2>By habit</H2>{H.map(h => { const k = past.filter(d => s.log[d]?.h?.[h.k]).length; return <View key={h.k} style={{ marginBottom: 14, gap: 5 }}><View style={st.between}><T v="b" style={{ flex: 1, fontWeight: '600' }}>{h.n}</T><T dim>{`${k}/${n}`}</T></View><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden' }}><View style={{ height: 12, width: `${(k / n) * 100}%`, backgroundColor: c.on }} /></View></View>; })}</>
+        <H2>By habit</H2><T v="s" dim style={{ marginBottom: 12 }}>The dots are your last 7 days, ending today.</T>{H.map(h => { const k = past.filter(d => s.log[d]?.h?.[h.k]).length; return <View key={h.k} style={{ marginBottom: 14, gap: 5 }}><View style={st.between}><T v="b" style={{ flex: 1, fontWeight: '600' }}>{h.n}</T><Week s={s} now={now} k={h.k} /><T dim>{`${k}/${n}`}</T></View><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden' }}><View style={{ height: 12, width: `${(k / n) * 100}%`, backgroundColor: c.on }} /></View></View>; })}</>
       : <><H2>Nothing to show yet</H2><T dim>Your calendar fills in from {fmt(p.start, { month: 'long', day: 'numeric' })}.</T><NoteList s={s} now={now} set={set} /></>}
     </Page>
   );
@@ -106,7 +107,7 @@ export function Summary({ p }: { p: Plan }) {
 const SOURCES: [string, string][] = [['FDA: how much caffeine is too much', 'https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much'], ['USDA: safe cooking temperatures', 'https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart'], ['Mifflin-St Jeor energy estimate (AJCN, 1990)', 'https://pubmed.ncbi.nlm.nih.gov/2305711/'], ['Protein and keeping muscle while losing weight', 'https://pubmed.ncbi.nlm.nih.gov/23446962/'], ['USDA food composition data', 'https://fdc.nal.usda.gov/'], ['NIH StatPearls: the ketogenic diet', 'https://www.ncbi.nlm.nih.gov/books/NBK499830/']];
 export function PlanTab({ s, set, now, alerts, onAlerts, onEdit, onWipe }: { s: State; set: Set; now: Date; alerts: boolean; onAlerts: (on: boolean) => void; onEdit: () => void; onWipe: () => void }) {
   const c = useTheme(), p = s.plan!, on = s.rem.on && alerts, rem = (x: Partial<Reminders>) => set(o => ({ ...o, rem: { ...o.rem, ...x } }));
-  const wipe = () => { if (Platform.OS === 'web') return onWipe(); Alert.alert('Erase everything?', "This deletes your plan, ticks, notes, weights and meal ratings from this iPhone. It can't be undone.", [{ text: 'Cancel', style: 'cancel' }, { text: 'Erase', style: 'destructive', onPress: onWipe }]); };
+  const wipe = () => { if (Platform.OS === 'web') return onWipe(); Alert.alert('Erase everything?', "This deletes your plan, ticks, notes, weights, meal ratings, prayer list and reading from this iPhone. It can't be undone.", [{ text: 'Cancel', style: 'cancel' }, { text: 'Erase', style: 'destructive', onPress: onWipe }]); };
   return (
     <Page title="Plan">
       <View style={{ height: 10 }} /><Summary p={p} />
@@ -117,7 +118,7 @@ export function PlanTab({ s, set, now, alerts, onAlerts, onEdit, onWipe }: { s: 
       <H2>The basics</H2><Dots items={rules(p)} />
       {isFood(p) ? <><H2>When to stop</H2><Dots items={["Eat if you feel faint, shaky or unwell. Don't drive or run machinery until it passes.", 'Get medical care for fainting, confusion, chest pain, a racing heartbeat or repeated vomiting.', "Check with a clinician if you start a new medicine, become pregnant or lose weight you didn't mean to."]} /></> : null}
       <H2>Widgets</H2><T>Touch and hold your Home Screen, tap Edit, then Add Widget, and choose Steadfast. Countdown shows the time until you eat. Checklist lets you tick things off without opening the app.</T>
-      <H2>Your data</H2><T>Everything stays on this iPhone. Nothing is sent anywhere, and there is no account.</T>
+      <H2>Your data</H2><T>Everything stays on this iPhone and in your own iCloud backup, if you use one. There is no account, and Steadfast sends nothing anywhere. Opening a passage in the Bible app tells that app which passage to show.</T>
       {isFood(p) ? <><H2>Sources</H2>{SOURCES.map(([n, u]) => <Pressable key={u} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => { Linking.openURL(u).catch(() => {}); }}><T color={c.on}>{n}</T></Pressable>)}</> : null}
       <T v="s" dim style={{ marginTop: 14 }}>General guidance, not medical advice.</T>
     </Page>
