@@ -4,6 +4,7 @@ import { Alert, Linking, Platform, Pressable, ScrollView, Switch, TextInput, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { portion, showKg, tooLight } from './body';
 import { Targets, targetsOf, WeightCard } from './BodyUI';
+import { DaySheet, NoteList } from './DayUI';
 import { Favorites, FoodSheet, MadeLine, PlateLine, type Look } from './FoodUI';
 import { Pick } from './Pick';
 import { add, ALLERGY, clock, dayDate, diff, doneCount, fmt, groceries, habitsOf, isFood, iso, leadIn, level, mealsFor, mins, momentAt, PROT, remKinds, rules, SCHED, span, stage, STYLE, WHY, windowOf, type Meal, type Plan, type Reminders, type State } from './plan';
@@ -28,7 +29,7 @@ function MealCard({ m, head, set, s }: { m: Meal & { id: string }; head?: string
 }
 
 export function Today({ s, set, now, next, toRest }: { s: State; set: Set; now: Date; next: () => void; toRest: () => void }) {
-  const c = useTheme(), inset = useSafeAreaInsets(), p = s.plan!, t = iso(now), sg = stage(p, t), i = diff(p.start, t), m = momentAt(s, now), food = isFood(p), w = windowOf(p), log = s.log[t] || {};
+  const [back, look] = useState<string | null>(null), c = useTheme(), inset = useSafeAreaInsets(), p = s.plan!, t = iso(now), sg = stage(p, t), i = diff(p.start, t), m = momentAt(s, now), food = isFood(p), w = windowOf(p), log = s.log[t] || {};
   const big = m.end ? span(m.end - now.getTime()) : m.phase === 'prep' ? String(-i) : m.phase === 'done' ? 'Done' : m.phase === 'rest' ? String(i + 1) : m.big;
   const label = { none: '', prep: -i === 1 ? 'day until day 1' : 'days until day 1', fast: 'until you eat', eat: 'left to eat', paused: tooLight(p.body, s.weights) ? 'Eat regular meals' : 'Fasting resumes tomorrow', done: `${p.days} days complete`, rest: `of ${p.days} days` }[m.phase];
   const week = Array.from({ length: 7 }, (_, k) => add(t, k - dayDate(t).getDay()));
@@ -38,8 +39,8 @@ export function Today({ s, set, now, next, toRest }: { s: State; set: Set; now: 
         {/* the same color above the page when it is pulled down */}
         <View style={{ position: 'absolute', left: 0, right: 0, top: -600, height: 600, backgroundColor: m.phase === 'eat' ? CORAL : BLUE }} />
         <View style={st.between}><T v="h2" color="#FFF">{sg === 'prep' ? 'Lead-in' : sg === 'on' ? `Day ${i + 1} of ${p.days}` : 'Plan finished'}</T><T color="#FFF">{fmt(t, { weekday: 'long', month: 'short', day: 'numeric' })}</T></View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, marginBottom: 12 }}>{week.map(d => { const full = level(s, d) === 3; return (
-          <View key={d} style={{ alignItems: 'center', gap: 4 }}><T v="s" color="#FFF">{fmt(d, { weekday: 'narrow' })}</T><View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: full ? '#FFF' : '#FFFFFF24', borderWidth: d === t ? 2 : 0, borderColor: '#FFF' }}><T v="s" color={full ? '#11131A' : '#FFF'} style={{ fontWeight: '800' }}>{dayDate(d).getDate()}</T></View></View>); })}</View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, marginBottom: 12 }}>{week.map(d => { const lv = level(s, d), full = lv === 3, past = d < t; return (
+          <Pressable key={d} disabled={!past} accessibilityRole={past ? 'button' : undefined} accessibilityLabel={past ? 'Look back at ' + fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }) : undefined} hitSlop={6} onPress={() => look(d)} style={{ alignItems: 'center', gap: 4, opacity: d > t ? 0.55 : 1 }}><T v="s" color="#FFF">{fmt(d, { weekday: 'narrow' })}</T><View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: full ? '#FFF' : '#FFFFFF24', borderWidth: d === t || (lv > 0 && !full) ? 2 : 0, borderColor: d === t ? '#FFF' : '#FFFFFFB0' }}><T v="s" color={full ? '#11131A' : '#FFF'} style={{ fontWeight: '800' }}>{dayDate(d).getDate()}</T></View></Pressable>); })}</View>
         <Ring part={m.part} big={big} label={label} />
         {food ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 40, marginTop: 14 }}>{[['Eat from', clock(w.open)], ['Until', clock(w.close)]].map(([a, b]) => <View key={a} style={{ alignItems: 'center' }}><T v="s" color="#FFF">{a}</T><T v="b" color="#FFF">{b}</T></View>)}</View> : null}
       </View>
@@ -54,6 +55,7 @@ export function Today({ s, set, now, next, toRest }: { s: State; set: Set; now: 
         {food && p.body && sg !== 'done' && !tooLight(p.body, s.weights) ? <><H2>{sg === 'prep' ? 'Your daily targets' : "Today's targets"}</H2><Targets s={s} /></> : null}
         {food && sg === 'on' ? <><H2>{w.meals > 1 ? "Today's meals" : "Today's meal"}</H2>{mealsFor(s, t).map(x => <MealCard key={x.id} m={x} set={set} s={s} />)}</> : null}
         <H2>Notes</H2><TextInput accessibilityLabel="Notes for today" multiline maxLength={2000} placeholder="How today went" placeholderTextColor={c.dim} value={log.note || ''} onChangeText={v => set(o => ({ ...o, log: { ...o.log, [t]: { ...o.log[t], note: v } } }))} style={{ backgroundColor: c.card, color: c.ink, borderRadius: 14, padding: 14, minHeight: 100, fontSize: 16, textAlignVertical: 'top' }} />
+        <Btn quiet label="Look back at past days" onPress={() => look(add(t, -1))} style={{ marginTop: 12, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}
         <H2>Guidelines</H2><Dots items={rules(p)} />
       </View>
     </ScrollView>
@@ -73,7 +75,7 @@ export function Meals({ s, set, now }: { s: State; set: Set; now: Date }) {
 }
 
 export function Progress({ s, set, now, onEdit }: { s: State; set: Set; now: Date; onEdit: () => void }) {
-  const c = useTheme(), p = s.plan!, n = Math.max(0, Math.min(p.days, diff(p.start, iso(now)) + 1)), ds = Array.from({ length: p.days }, (_, i) => add(p.start, i)), past = ds.slice(0, n), H = habitsOf(p), [chosen, choose] = useState('');
+  const c = useTheme(), p = s.plan!, n = Math.max(0, Math.min(p.days, diff(p.start, iso(now)) + 1)), ds = Array.from({ length: p.days }, (_, i) => add(p.start, i)), past = ds.slice(0, n), H = habitsOf(p), [chosen, choose] = useState(''), [back, look] = useState<string | null>(null);
   const pick = past.includes(chosen) ? chosen : past.at(-1), cells: (string | null)[] = [...Array(dayDate(p.start).getDay()).fill(null), ...ds];
   while (cells.length % 7) cells.push(null);
   const stats: [number, string][] = [[n, `of ${p.days} days`], [past.filter(d => level(s, d) === 3).length, 'full days'], [past.reduce((a, d) => a + doneCount(s, d), 0), 'habits ticked']];
@@ -84,9 +86,9 @@ export function Progress({ s, set, now, onEdit }: { s: State; set: Set; now: Dat
       <H2>Calendar</H2>{Array.from({ length: cells.length / 7 }, (_, r) => <View key={r} style={{ flexDirection: 'row', gap: 7, marginBottom: 7 }}>{cells.slice(r * 7, r * 7 + 7).map((d, k) => { if (!d) return <View key={k} style={{ flex: 1 }} />; const on = past.includes(d), l = on ? level(s, d) : 0; return (
         <Pressable key={k} disabled={!on} accessibilityRole="button" accessibilityLabel={`${fmt(d, { month: 'long', day: 'numeric' })}, ${doneCount(s, d)} of ${H.length} habits`} onPress={() => choose(d)} style={{ flex: 1, aspectRatio: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.55, backgroundColor: [c.card, c.l1, c.l2, BLUE][l], borderWidth: d === pick ? 3 : 0, borderColor: c.ink }}><T v="b" color={l === 3 ? '#FFF' : l === 2 ? c.l2ink : c.ink}>{dayDate(d).getDate()}</T></Pressable>); })}</View>)}
       <T v="s" dim>Darker days have more habits ticked.</T>
-      {pick ? <><H2>{fmt(pick, { weekday: 'long', month: 'long', day: 'numeric' })}</H2>{H.map(h => <Row key={h.k} on={!!s.log[pick]?.h?.[h.k]} label={h.n} onPress={() => setTick(set, pick, h.k)} />)}{s.log[pick]?.note ? <Note>{s.log[pick].note!}</Note> : null}
+      {pick ? <><H2>{fmt(pick, { weekday: 'long', month: 'long', day: 'numeric' })}</H2>{H.map(h => <Row key={h.k} on={!!s.log[pick]?.h?.[h.k]} label={h.n} onPress={() => setTick(set, pick, h.k)} />)}{s.log[pick]?.note ? <Note>{s.log[pick].note!}</Note> : null}<Btn quiet label="Open this day" onPress={() => look(pick)} style={{ marginTop: 14, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}<NoteList s={s} now={now} set={set} />
         <H2>By habit</H2>{H.map(h => { const k = past.filter(d => s.log[d]?.h?.[h.k]).length; return <View key={h.k} style={{ marginBottom: 14, gap: 5 }}><View style={st.between}><T v="b" style={{ flex: 1, fontWeight: '600' }}>{h.n}</T><T dim>{`${k}/${n}`}</T></View><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden' }}><View style={{ height: 12, width: `${(k / n) * 100}%`, backgroundColor: c.on }} /></View></View>; })}</>
-      : <><H2>Nothing to show yet</H2><T dim>Your calendar fills in from {fmt(p.start, { month: 'long', day: 'numeric' })}.</T></>}
+      : <><H2>Nothing to show yet</H2><T dim>Your calendar fills in from {fmt(p.start, { month: 'long', day: 'numeric' })}.</T><NoteList s={s} now={now} set={set} /></>}
     </Page>
   );
 }
