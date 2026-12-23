@@ -21,6 +21,25 @@ ok('every food on the menu has its nutrition', () => {
 });
 ok('the plate uses the portion that the card states', () => { for (const m of P.MEALS) for (const g of [70, 100, 130, 180]) for (const k of [1, 2, 3]) { const said = P.portion(m.p, g, k, 'us'), used = F.plate(m, g, k)[0].label; assert.equal(parseFloat(said.replace('½', '.5').replace('¼', '.25')), parseFloat(used.replace('½', '.5').replace('¼', '.25')), `${m.n}: ${said} / ${used}`); } });
 ok('extras respect allergies and the food style', () => { const has = { Greek: 'd', Cheddar: 'd', Eggs: 'e', Almonds: 'n' }; for (const st of ['keto', 'med', 'plant', 'any']) { const l = F.extras(st, []).map(x => x.name); assert.ok(l.length >= 4); if (st === 'plant') assert.ok(!l.some(x => /Greek|Cheddar|Eggs/.test(x))); if (st === 'keto') assert.ok(!l.includes('Brown rice')); for (const w in has) assert.ok(!F.extras(st, [has[w]]).some(x => x.name.includes(w))); } });
+const G = await import('data:text/javascript;base64,' + Buffer.from(code('guide.ts')).toString('base64'));
+ok('guidelines follow the last 7 days', () => {
+  const H = [['pray', 'Pray'], ['water', 'Water'], ['walk', 'Walk'], ['caf', 'Caffeine done'], ['ate', 'Full meal']].map(([k, short]) => ({ k, short })), start = '2027-01-04', week = t => Array.from({ length: 7 }, (_, k) => P.add(t, k - 7));
+  const make = (today, days, x = {}) => { const log = {}; days.forEach((ks, k) => { if (ks !== null) log[P.add(today, k - days.length)] = { h: Object.fromEntries(ks.replace('!', '').split(' ').filter(Boolean).map(q => [q, true])), stop: ks.includes('!') }; }); if (x.now) log[today] = { h: Object.fromEntries(x.now.split(' ').map(q => [q, true])) }; const i = P.diff(start, today); return G.guide({ today, last7: week(today), day: i + 1, left: 20 - i, stage: i < 0 ? 'prep' : i < 21 ? 'on' : 'done', start, food: true, hold: false, keto: true, meals: 1, widest: false, healthy: true, caf: 'keep', cutText: '12:00 PM', habits: H, log, ...x }); };
+  const all = 'pray water walk caf ate', has = (g, tone) => g.tips.filter(t => t.tone === tone).map(t => t.title), words = g => g.tips.map(t => t.text).join(' ');
+  let g = make('2027-01-05', []); assert.ok(!has(g, 'slip').length && !has(g, 'care').length && !has(g, 'win').length); assert.match(g.sub, /three days/);
+  g = make('2027-01-12', Array(7).fill(all)); assert.deepEqual(has(g, 'slip').concat(has(g, 'care')), []); assert.equal(has(g, 'win').length, 1); assert.match(g.sub, /35 of 35/);
+  g = make('2027-01-12', ['pray ate', 'pray ate', 'pray water ate', 'pray ate', 'pray ate walk', 'pray ate', 'pray ate']); assert.deepEqual(has(g, 'slip'), ['Caffeine done', 'Water']); assert.match(words(g), /Ticked on 1 of the last 7 days\. Fill a bottle/); assert.deepEqual(has(g, 'win'), ['Pray and full meal']);
+  g = make('2027-01-12', ['pray ate', 'pray ate', 'pray water ate', 'pray ate', 'pray ate walk', 'pray ate', 'pray ate'], { now: 'water' }); assert.match(words(g), /Back on track today\. It was 1/); // reacts to today
+  g = make('2027-01-12', [all, all, all, all, all, 'pray walk caf ate', 'pray walk caf ate']); assert.deepEqual(has(g, 'slip'), ['Water']); assert.match(words(g), /Not ticked the last two days/);
+  g = make('2027-01-12', [all, all, all, 'pray', 'pray', 'pray', 'pray']); assert.equal(g.tips[0].title, 'Eat a full meal'); assert.match(g.tips[0].text, /two meals/);
+  g = make('2027-01-12', [all, all + '!', all, all + '!', all, all, all]); assert.equal(g.tips[0].title, 'Ease off a little'); assert.match(make('2027-01-12', [all + '!', all + '!'], { widest: true }).tips[0].text, /doctor/);
+  g = make('2027-01-06', ['pray water', 'pray water', 'pray water', 'pray water', 'pray water', all, all]); assert.deepEqual(has(g, 'care'), []); // days before the plan do not count as missed meals
+  g = make('2026-12-30', Array(7).fill('pray')); assert.ok(!has(g, 'care').length && has(g, 'tip').includes('Practice now'));
+  g = make('2027-01-12', Array(7).fill('pray!'), { hold: true }); assert.ok(!/full meal|net carbs|Walk|wider/i.test(JSON.stringify(g)));
+  g = make('2027-01-12', Array(7).fill('give'), { food: false, keto: false, caf: '', habits: [{ k: 'give', short: 'Set aside' }, { k: 'walk', short: 'Walk' }, { k: 'water', short: 'Water' }] }); assert.ok(!/meal|carb|eat|walk|weight|fast/i.test(JSON.stringify(g)), JSON.stringify(g)); assert.deepEqual(has(g, 'slip'), ['Water']);
+  g = make('2027-01-24', Array(7).fill(all)); assert.ok(has(g, 'tip').includes('Last day'));
+  const seen = new Set(); for (let d = 0; d < 21; d++) seen.add(JSON.stringify(make(P.add(start, d), Array(7).fill(all)).tips)); assert.ok(seen.size >= 5);
+});
 const C = await import('data:text/javascript;base64,' + Buffer.from(code('made.ts')).toString('base64'));
 ok('meals made and their ratings', () => {
   let m = {}; const k = (d, n) => C.madeKey(d, n), chicken = 'Chicken, rice and beans';
