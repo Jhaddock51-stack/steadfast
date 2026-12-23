@@ -47,43 +47,7 @@
         }
       ],
       "expo-notifications",
-      "@react-native-community/datetimepicker",
-      [
-        "expo-widgets",
-        {
-          "bundleIdentifier": "app.steadfastfasting.ios.widgets",
-          "groupIdentifier": "group.app.steadfastfasting.ios",
-          "widgets": [
-            {
-              "name": "Countdown",
-              "displayName": "Countdown",
-              "description": "Time until you eat, and your day of the fast",
-              "ios": {
-                "supportedFamilies": [
-                  "systemSmall",
-                  "systemMedium",
-                  "accessoryCircular",
-                  "accessoryRectangular",
-                  "accessoryInline"
-                ]
-              },
-              "android": null
-            },
-            {
-              "name": "Checklist",
-              "displayName": "Checklist",
-              "description": "Tick off today without opening the app",
-              "ios": {
-                "supportedFamilies": [
-                  "systemMedium",
-                  "systemLarge"
-                ]
-              },
-              "android": null
-            }
-          ]
-        }
-      ]
+      "@react-native-community/datetimepicker"
     ]
   }
 }
