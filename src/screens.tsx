@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { portion, showKg, tooLight } from './body';
 import { Targets, targetsOf, WeightCard } from './BodyUI';
 import { DaySheet, NoteList } from './DayUI';
+import { Guidelines } from './GuideUI';
 import { Favorites, FoodSheet, MadeLine, PlateLine, type Look } from './FoodUI';
 import { Pick } from './Pick';
 import { add, ALLERGY, clock, dayDate, diff, doneCount, fmt, groceries, habitsOf, isFood, iso, leadIn, level, mealsFor, mins, momentAt, PROT, remKinds, rules, SCHED, span, stage, STYLE, WHY, windowOf, type Meal, type Plan, type Reminders, type State } from './plan';
@@ -56,7 +57,7 @@ export function Today({ s, set, now, next, toRest }: { s: State; set: Set; now: 
         {food && sg === 'on' ? <><H2>{w.meals > 1 ? "Today's meals" : "Today's meal"}</H2>{mealsFor(s, t).map(x => <MealCard key={x.id} m={x} set={set} s={s} />)}</> : null}
         <H2>Notes</H2><TextInput accessibilityLabel="Notes for today" multiline maxLength={2000} placeholder="How today went" placeholderTextColor={c.dim} value={log.note || ''} onChangeText={v => set(o => ({ ...o, log: { ...o.log, [t]: { ...o.log[t], note: v } } }))} style={{ backgroundColor: c.card, color: c.ink, borderRadius: 14, padding: 14, minHeight: 100, fontSize: 16, textAlignVertical: 'top' }} />
         <Btn quiet label="Look back at past days" onPress={() => look(add(t, -1))} style={{ marginTop: 12, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}
-        <H2>Guidelines</H2><Dots items={rules(p)} />
+        {sg === 'done' ? null : <Guidelines s={s} now={now} />}
       </View>
     </ScrollView>
   );
@@ -113,6 +114,7 @@ export function PlanTab({ s, set, now, alerts, onAlerts, onEdit, onWipe }: { s: 
       {stage(p, iso(now)) === 'done' ? null : <><H2>Reminders</H2>
         <View style={[st.between, { minHeight: 52 }]}><T v="b" style={{ flex: 1 }}>Send me reminders</T><Switch accessibilityLabel="Send me reminders" value={on} onValueChange={onAlerts} trackColor={{ true: BLUE }} /></View>
         {on ? remKinds(p).map(r => <View key={r.k} style={[st.between, { minHeight: 56, borderTopWidth: 1, borderColor: c.line }]}><View style={{ flex: 1 }}><T>{r.n}</T>{r.t ? null : <T v="s" dim>{clock(r.at!)}</T>}</View>{r.t && s.rem[r.k] ? <Pick mode="time" label={r.n + ' time'} value={s.rem[r.t]} onChange={v => rem({ [r.t!]: v })} /> : null}<Switch accessibilityLabel={r.n} value={s.rem[r.k]} onValueChange={v => rem({ [r.k]: v })} trackColor={{ true: BLUE }} /></View>) : null}</>}
+      <H2>The basics</H2><Dots items={rules(p)} />
       {isFood(p) ? <><H2>When to stop</H2><Dots items={["Eat if you feel faint, shaky or unwell. Don't drive or run machinery until it passes.", 'Get medical care for fainting, confusion, chest pain, a racing heartbeat or repeated vomiting.', "Check with a clinician if you start a new medicine, become pregnant or lose weight you didn't mean to."]} /></> : null}
       <H2>Widgets</H2><T>Touch and hold your Home Screen, tap Edit, then Add Widget, and choose Steadfast. Countdown shows the time until you eat. Checklist lets you tick things off without opening the app.</T>
       <H2>Your data</H2><T>Everything stays on this iPhone. Nothing is sent anywhere, and there is no account.</T>
