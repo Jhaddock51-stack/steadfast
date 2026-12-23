@@ -1,6 +1,6 @@
 # Steadfast
 
-A fasting planner for iPhone: setup questions, a live countdown ring, a daily checklist, meals, a grocery list, progress and reminders. The two Home Screen widgets are on the `widgets` branch. Everything stays on the phone.
+A fasting planner for iPhone: setup questions, a live countdown ring, a daily checklist, meals, a grocery list, progress, a prayer list, a reading log and reminders. The two Home Screen widgets are on the `widgets` branch. Everything stays on the phone.
 
 ## Put it on an iPhone
 1. Join the Apple Developer Program and wait for approval: https://developer.apple.com/programs/enroll

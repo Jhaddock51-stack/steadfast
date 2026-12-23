@@ -1,6 +1,7 @@
 // All the rules of a plan: who may fast, when to eat, what to eat, what to tick. No UI and no phone APIs here, so it can be tested alone.
 
 import { tooLight, type Body, type Weights } from './body';
+import type { Prayers, Reading, Reads } from './faith';
 import type { Made } from './made';
 export type Why = 'faith' | 'health' | 'both';
 export type Sched = 'omad' | 'two' | 'ten' | 'twelve';
@@ -11,9 +12,9 @@ export type Plan = {
 };
 export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string };
 export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string };
-export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, number>; shop: Record<string, boolean>; weights: Weights; made: Made; rem: Reminders };
+export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, number>; shop: Record<string, boolean>; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders };
 
-export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, shop: {}, weights: {}, made: {}, rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' } });
+export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, shop: {}, weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' } });
 
 /* ---- dates: a day is "2027-01-04" in the phone's own calendar ---- */
 export const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -108,11 +109,6 @@ export function mealsFor(s: State, date: string): (Meal & { id: string })[] {
   return Array.from({ length: n }, (_, k) => { const id = date + '.' + k; return { ...l[(((b + k + (s.swap[id] || 0)) % l.length) + l.length) % l.length], id }; });
 }
 export const stage = (p: Plan, today: string): 'prep' | 'on' | 'done' => { const i = diff(p.start, today); return i < 0 ? 'prep' : i < p.days ? 'on' : 'done'; };
-export function leadIn(p: Plan, n: number): string {
-  if (!isFood(p)) return 'Choose when you will pray or rest instead.';
-  if (p.style !== 'keto') return n > 3 ? 'Eat normally. Shop for week one.' : 'Stop late snacks, and move meals toward your eating window.';
-  return n > 6 ? 'Eat normally, but skip sugary drinks.' : n > 4 ? 'Drop bread, pasta, rice, potatoes and sweets.' : 'Go down to about 20 to 30 g net carbs. Keep eating at least two meals.';
-}
 export function rules(p: Plan): string[] {
   if (!isFood(p)) return ['Eat and drink as you normally do.', 'When you reach for what you set aside, pause or pray instead.', 'A missed day is only a missed day. Pick it up tomorrow.'];
   const r = [windowOf(p).meals === 1 ? 'Stretch the meal over about 2 hours. Start small, then eat a full plate.' : 'Eat real meals in your window, not just snacks.', 'Put protein on the plate first, then vegetables, then fats.'];

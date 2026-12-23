@@ -15,7 +15,8 @@
       "bundleIdentifier": "app.steadfastfasting.ios",
       "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "RCTAsyncStorageExcludeFromBackup": false
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,

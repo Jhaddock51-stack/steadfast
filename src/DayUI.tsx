@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { showKg } from './body';
+import { FaithDay } from './FaithUI';
 import { Drop, Stars } from './FoodUI';
 import { cooked, madeKey, mark } from './made';
 import { add, diff, fmt, habitsOf, isFood, iso, mealsFor, type State } from './plan';
@@ -27,6 +28,7 @@ export function DaySheet({ day: d, open, s, set }: { day: string; open: (d: stri
           {H.map(h => <Row key={h.k} on={!!l.h?.[h.k]} label={h.n} onPress={() => log({ h: { ...l.h, [h.k]: !l.h?.[h.k] } })} />)}
           {l.stop && food ? <Note>You chose to eat early this day.</Note> : null}
           <H3>Notes</H3><TextInput accessibilityLabel={'Notes for ' + dayTitle(d, t)} multiline maxLength={2000} placeholder="No notes for this day. You can add some now." placeholderTextColor={c.dim} value={l.note || ''} onChangeText={note => log({ note })} style={{ backgroundColor: c.card, color: c.ink, borderRadius: 14, padding: 14, minHeight: 120, fontSize: 16, textAlignVertical: 'top' }} />
+          <FaithDay s={s} d={d} />
           {made.length || plan.length ? <H3>{made.length + plan.length > 1 ? 'Meals' : 'Meal'}</H3> : null}
           {made.map(x => <View key={x.key} style={{ borderBottomWidth: 1, borderColor: c.line, paddingVertical: 6 }}><View style={st.between}><T v="b" style={{ flex: 1 }}>{x.name}</T><Drop x={x} set={set} /></View><Stars x={x} set={set} /></View>)}
           {plan.map(m => <View key={m.id} style={[st.between, { borderBottomWidth: 1, borderColor: c.line, paddingVertical: 10 }]}><View style={{ flex: 1 }}><T v="b">{m.n}</T><T v="s" dim>On the plan, not marked as made</T></View><Btn quiet label="I made this" onPress={() => set(o => ({ ...o, made: mark(o.made, madeKey(d, m.n), 0) }))} /></View>)}
