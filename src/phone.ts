@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
-import { checklistEntries, countdownEntries, notesFor, type ChecklistProps, type State } from './plan';
+import { notesFor, type ChecklistProps, type State } from './plan';
 
 // Everything that touches the iPhone itself: alerts, widgets, the tap feel.
 
