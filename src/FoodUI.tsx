@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { targetsOf } from './BodyUI';
 import { amounts, bestOf, caution, extras, FOODS, LIMITS, netCarbs, NOTE, NUTS, percent, plate, show, usual, type Amount, type Item } from './food';
-import { average, cooked, favorites, madeKey, mark, times, unmark, type Cooked } from './made';
+import { average, cooked, favorites, madeKey, mark, times, unmark, weekly, type Cooked } from './made';
 import { tap } from './phone';
 import { add, fmt, iso, MEALS, windowOf, type Meal, type State } from './plan';
 import { BLUE, Btn, Note, st, T, useTheme } from './ui';
@@ -40,6 +40,19 @@ function MadeList({ m, s, set }: { m: Meal; s: State; set: Set }) {
 export function Favorites({ s, open }: { s: State; open: (l: Look) => void }) {
   const c = useTheme(), l = favorites(s.made).flatMap(x => { const m = MEALS.find(y => y.n === x.name); return m ? [{ ...x, m }] : []; });
   return l.length ? <View><T v="h2" style={{ marginTop: 28, marginBottom: 8 }}>Meals you've made</T>{l.map(x => <Pressable key={x.name} accessibilityRole="button" accessibilityLabel={`${x.name}, ${times(x.n)}${x.avg ? `, average ${x.avg} stars` : ''}`} onPress={() => open({ meal: x.m })} style={[st.between, { minHeight: 52, borderBottomWidth: 1, borderColor: c.line }]}><T v="b" style={{ flex: 1, fontWeight: '600' }}>{x.name}</T>{x.avg ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><T dim>{String(x.avg)}</T><Star on size={15} /></View> : null}<T dim>{x.n > 1 ? x.n + ' times' : 'once'}</T><T v="h2" color={c.on}>›</T></Pressable>)}</View> : null;
+}
+// The meals part of Progress: totals, meals made each week, and a recipe card for each meal made, best rated first
+export function MealsProgress({ s, set, now }: { s: State; set: Set; now: Date }) {
+  const c = useTheme(), t = iso(now), [look, open] = useState<Look | null>(null), [every, all] = useState(false), l = cooked(s.made), avg = average(l), w = weekly(s.made, t), top = Math.max(1, ...w.map(x => x.n));
+  const cards = favorites(s.made).flatMap(x => { const m = MEALS.find(y => y.n === x.name); return m ? [{ ...x, m, last: cooked(s.made, x.name)[0].date }] : []; }), day = (d: string) => fmt(d, { month: 'short', day: 'numeric' });
+  const H = ({ children }: { children: string }) => <T v="h2" style={{ fontSize: 18, marginTop: 24, marginBottom: 10 }}>{children}</T>;
+  return <View><T v="h2" style={{ marginTop: 28, marginBottom: 8 }}>Meals</T>{!l.length ? <T dim>Tap “I made this” on a meal and it shows up here with your rating.</T> : <>
+    <View style={{ flexDirection: 'row' }}>{([[String(l.length), l.length === 1 ? 'meal made' : 'meals made'], [avg ? String(avg) : '–', avg ? 'average rating' : 'no ratings yet'], [String(w.at(-1)!.n), 'this week']]).map(([a, b], i) => <View key={b} accessible style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><T style={{ fontSize: 40, lineHeight: 46, fontWeight: '800' }}>{a}</T>{i === 1 && avg ? <Star on size={20} /> : null}</View><T v="s" dim>{b}</T></View>)}</View>
+    <H>Made each week</H><View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>{w.map((x, i) => <View key={x.from} accessible accessibilityLabel={`Week of ${fmt(x.from, { month: 'long', day: 'numeric' })}, ${x.n} ${x.n === 1 ? 'meal' : 'meals'}`} style={{ flex: 1, alignItems: 'center' }}><T v="b" dim={!x.n}>{x.n}</T><View style={{ alignSelf: 'stretch', height: x.n ? Math.max(8, (x.n / top) * 84) : 3, marginTop: 4, marginBottom: 6, borderRadius: x.n ? 8 : 2, backgroundColor: x.n ? c.on : c.line }} /><T v="s" dim={i < w.length - 1} numberOfLines={1} style={{ fontSize: 13 }}>{day(x.from)}</T></View>)}</View>
+    {cards.length ? <H>Your recipe cards</H> : null}{(every ? cards : cards.slice(0, 3)).map(x => <Pressable key={x.name} accessibilityRole="button" accessibilityHint="Opens your ratings and the nutrition" onPress={() => open({ meal: x.m })} style={[st.card, { backgroundColor: c.card }]}>
+      <View style={st.between}><T v="b" style={{ flex: 1 }}>{x.name}</T>{x.avg ? <View accessible accessibilityLabel={`Average ${x.avg} stars`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><T v="b">{String(x.avg)}</T><Star on size={18} /></View> : <T v="s" dim>Not rated</T>}</View>
+      <T v="s" dim>{`${times(x.n)}, ${x.n > 1 ? 'last ' : ''}${x.last === t ? 'today' : 'on ' + day(x.last)}`}</T><T v="s" style={{ marginTop: 8, fontWeight: '700' }}>{x.m.i.join(', ')}</T><T v="s" style={{ marginTop: 4 }}>{x.m.h}</T></Pressable>)}
+    {cards.length > 3 ? <Quiet label={every ? 'Show fewer' : `Show all ${cards.length}`} said={every ? 'Show fewer recipe cards' : `Show all ${cards.length} recipe cards`} onPress={() => all(!every)} /> : null}</>}{look ? <FoodSheet look={look} open={open} s={s} set={set} /> : null}</View>;
 }
 function Foods({ items, cal, pick }: { items: Item[]; cal?: boolean; pick: (name: string) => void }) {
   const c = useTheme();

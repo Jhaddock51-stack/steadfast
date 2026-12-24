@@ -88,6 +88,8 @@ ok('meals made and their ratings', () => {
   m = C.mark(m, k('2027-01-05', 'Taco bowl'), 4, 2); m = C.mark(m, k('2027-01-12', 'Taco bowl'), 5, 3); m = C.mark(m, k('2027-01-20', 'Taco bowl'), 0, 4); m = C.mark(m, k('2027-01-06', chicken), 5, 5);
   assert.deepEqual(C.cooked(m, 'Taco bowl').map(x => [x.date, x.r]), [['2027-01-20', 0], ['2027-01-12', 5], ['2027-01-05', 4]]); assert.equal(C.average(C.cooked(m, 'Taco bowl')), 4.5);
   assert.deepEqual(C.favorites(m), [{ name: chicken, n: 1, avg: 5 }, { name: 'Taco bowl', n: 3, avg: 4.5 }]);
+  assert.deepEqual(C.weekly(m, '2027-01-20', 4), [{ from: '2026-12-27', n: 0 }, { from: '2027-01-03', n: 2 }, { from: '2027-01-10', n: 1 }, { from: '2027-01-17', n: 1 }]);
+  assert.deepEqual(C.weekly(m, '2027-01-10', 2).map(x => x.n), [2, 1]); assert.deepEqual(C.weekly(m, '2027-03-20', 2).map(x => x.from), ['2027-03-07', '2027-03-14']);
   m = C.unmark(m, k('2027-01-06', chicken), 6); assert.equal(C.cooked(m).length, 3); assert.ok(m[k('2027-01-06', chicken)].off); for (const x of P.MEALS) assert.ok(!x.n.includes('|'));
 });
 ok('phases through a day', () => {
