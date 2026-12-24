@@ -44,7 +44,7 @@ export function guide(g: GuideIn): Guide {
     read: ['One chapter is enough. Read it slowly.', ...(eat ? ['Read while you wait for your eating window to open.'] : []), 'Read before you turn on a screen tonight.', 'Write down one line that stands out.'],
     water: ['Fill a bottle when you get up and keep it in sight.', 'Have a glass at each time you’d normally take a break.', 'Drink one full glass before you leave the house.'],
     walk: ['Ten easy minutes counts.', 'Go right after work, before you sit down.', 'Walk while you make a phone call.'],
-    journal: ['One sentence in your notes is enough.', 'Write down what was hardest today, and what helped.', 'Write down one thing you’re thankful for.'],
+    journal: ['One sentence under Reflection is enough.', 'Write down what was hardest today, and what helped.', 'Write down one thing you’re thankful for.'],
     sleep: ['Pick a time to put the phone down, and set an alarm for it.', 'Get tomorrow’s things ready early, so bedtime isn’t rushed.'],
     caf: g.caf === 'taper' ? ['Follow today’s smaller amount. If it feels rough, hold steady for a few more days.'] : [`Have your last one early enough to finish by ${g.cut}.`, 'Switch to water once your caffeine is done.'],
     give: ['Decide now what you’ll do when the urge comes.', 'Put your phone in another room for an hour.'] };
@@ -55,7 +55,7 @@ export function guide(g: GuideIn): Guide {
   if (r) {
     const slipped = r.of >= 3 && r.rate < 0.6, own = r.k === 'pray' && g.waiting ? `It’s been ${g.waiting.days} days since you prayed for ${g.waiting.n}.` : r.k === 'read' && g.nextRead && g.day % 2 ? `${g.nextRead} is next.` : '';
     discipline = { title: r.short, text: `${slipped ? 'This one has slipped a bit this week. ' : ''}${own || turn(tips[r.k] || ['Give it a set time today.', 'Make it small enough that you can’t skip it.', 'Do it right after something you already do every day.'])}` };
-  } else if (rows.length) discipline = { title: 'All done for today', text: turn(['Everything is ticked. Same again tomorrow.', 'Everything is ticked. Add a line to your notes about how today went.']) };
+  } else if (rows.length) discipline = { title: 'All done for today', text: turn(['Everything is ticked. Same again tomorrow.', 'Everything is ticked. Add a line under Reflection about how today went.']) };
 
   return { when: g.stage === 'prep' ? `${until} ${until === 1 ? 'day' : 'days'} to go` : left === 0 ? 'Last day' : `Day ${g.day} of ${g.days}`, care, fast, discipline };
 }
