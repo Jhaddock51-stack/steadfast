@@ -50,15 +50,6 @@ export function targets(b: Body, kg: number, h: Health): { kcal: number; protein
   const kcal = losing ? Math.max(floor, use - Math.min(500, use * 0.2)) : Math.max(floor, use);
   return { kcal: Math.round(kcal / 50) * 50, protein: h.flags.includes('organ') ? 0 : Math.round((1.5 * Math.min(kg, 25 * (b.cm / 100) ** 2)) / 5) * 5, losing };
 }
-// How much of a meal's main food fits the protein target. The rest comes from sides and the close of the meal.
-export function portion(food: string, protein: number, meals: number, unit: 'us' | 'si'): string {
-  if (!protein) return '';
-  const g = (protein / meals) * 0.7, fit = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)));
-  if (food === 'eggs') return `${fit(g / 6, 2, 5)} eggs`;
-  if (food === 'beans') { const c = Math.min(2, Math.max(1, Math.round((g / 15) * 2) / 2)); return `${c} ${c === 1 ? 'cup' : 'cups'} cooked`; }
-  const oz = food === 'tofu' ? fit(g / 3, 5, 14) : food === 'fish' || food === 'shell' ? fit(g / 6, 4, 14) : fit(g / 7, 3, 14);
-  return (unit === 'us' ? `${oz} oz` : `${Math.round((oz * 28.35) / 10) * 10} g`) + (food === 'tofu' ? '' : ' cooked');
-}
 
 /* ---- weight over time ---- */
 const dayNo = (s: string) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };

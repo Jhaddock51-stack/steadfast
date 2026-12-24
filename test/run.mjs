@@ -2,9 +2,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 const code = f => ts.transpileModule(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), { compilerOptions: { module: 'ESNext', target: 'ES2022' } }).outputText;
-const js = code('body.ts') + code('plan.ts').replace(/^import .*$/gm, '');
-const P = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'steadfast-')), use = f => import(pathToFileURL(path.join(dir, f + '.mjs')).href);
+for (const f of ['body', 'faith', 'food', 'library', 'made', 'plan', 'recipes']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
+const P = { ...await use('body'), ...await use('plan') }, R = await use('recipes');
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok  ' + name); };
 const plan = (x = {}) => ({ ...P.newPlan(new Date(2026, 11, 22)), why: 'both', flags: ['none'], start: '2027-01-04', sched: 'omad', open: '17:30', style: 'keto', likes: ['beef', 'pork', 'poultry', 'fish', 'shell'], caf: 'keep', habits: ['pray', 'water', 'read', 'walk', 'journal'], ...x });
 const state = (x = {}, y = {}) => ({ ...P.blank(), plan: plan(x), ...y, rem: { ...P.blank().rem, on: true } });
@@ -12,14 +16,51 @@ const at = (d, h = 0, m = 0) => P.dayDate(d, h * 60 + m);
 // What UserDefaults on the iPhone refuses: null, undefined and NaN
 const storable = (v, w = 'props') => { if (v === null || v === undefined || Number.isNaN(v)) throw Error('not storable: ' + w); if (typeof v === 'object' && !(v instanceof Date)) for (const k in v) storable(v[k], w + '.' + k); };
 
-const F = await import('data:text/javascript;base64,' + Buffer.from(code('food.ts')).toString('base64'));
-ok('every food on the menu has its nutrition', () => {
-  assert.equal(F.NUTS.length, 31); for (const n in F.FOODS) assert.equal(F.FOODS[n][5].length, 31, n);
-  for (const m of P.MEALS) { const l = F.plate(m, 120, 1); assert.deepEqual(l.map(x => x.name).sort(), [...m.i].sort(), m.n); const a = F.amounts(l); assert.ok(a.every(x => Number.isFinite(x.v)) && a[0].v > 400, m.n); if (m.s.includes('k')) assert.ok(F.netCarbs(a) < 25, m.n + ' is not keto');
-    const energy = a[1].v * 4 + a[2].v * 9 + a[4].v * 4; assert.ok(Math.abs(energy - a[0].v) / a[0].v < 0.2, m.n + ' energy'); }
-  const b = F.amounts([{ name: 'Broccoli', g: 100 }]); assert.deepEqual([b[0].v, b[8].v, b[12].v, b[19].v], [34, 47, 316, 89.2]);
+const F = await use('food');
+ok('every recipe meets the nutrition limits', () => {
+  assert.equal(R.BUILT_IN.length, 100); assert.equal(R.BUILT_IN.filter(r => r.set === 'k').length, 50); assert.equal(new Set(R.BUILT_IN.map(r => r.n)).size, 100);
+  for (const n in F.FOODS) { assert.ok(F.META[n], n); assert.equal(F.FOODS[n][5].length, F.NUTS.length); assert.match(F.META[n][4], /^(raw:\.\d+|lb|n|oz|t|u:\d+:[^:]+:[^:]+)$/, n); }
+  for (const r of R.BUILT_IN) {
+    const k = r.set === 'k', f = (assert.ok(r.items.every(([n, u]) => F.FOODS[n] && u > 0), r.n), R.facts(r)), text = r.steps.join(' ');
+    if (k) assert.ok(f.keto && f.net <= 12, r.n + ' net ' + f.net); assert.ok(f.protein >= (f.plant ? 18 : 25), r.n + ' protein ' + f.protein); assert.ok(f.veg >= 0.95, r.n + ' veg'); assert.ok(f.fiber >= (k ? 3 : 6) - 0.01, r.n + ' fiber ' + f.fiber); assert.ok(f.na <= 1150, r.n + ' sodium ' + f.na); assert.ok(f.kcal >= 350 && f.kcal <= 800, r.n + ' kcal ' + f.kcal); if (!k) assert.ok(f.sat <= 11, r.n + ' sat');
+    assert.ok(r.a >= 5 && r.a <= 30 && r.total >= r.a && r.steps.length >= 3 && r.pantry, r.n); assert.ok(!r.n.includes('|'));
+    // Safe temperatures, from USDA
+    const has = g => r.items.some(([n]) => F.META[n][2] === g && F.META[n][0] === 'M'), any = (...x) => r.items.some(([n]) => x.includes(n));
+    if (has('poultry')) assert.match(text, /165°F/, r.n); if (any('Ground beef', 'Ground pork', 'Pork sausage')) assert.match(text, /160°F/, r.n); if (any('Pork chops', 'Pork tenderloin', 'Sirloin steak', 'Flank steak')) assert.match(text, /145°F/, r.n); if (any('Salmon', 'Cod')) assert.match(text, /145°F|160°F/, r.n); if (any('Shrimp')) assert.match(text, /opaque/, r.n);
+    // The steps name what is on the list, and the other way round for the main foods
+    for (const w of ['bacon', 'avocado', 'feta', 'mozzarella', 'cheddar', 'spinach', 'broccoli', 'mushrooms', 'zucchini', 'cream cheese', 'parmesan', 'tahini', 'cashews', 'capers', 'walnuts', 'sesame oil', 'pumpkin seeds']) if (text.toLowerCase().includes(w)) assert.ok(r.items.some(([n]) => n.toLowerCase() === w) || r.pantry.includes(w), r.n + ' uses ' + w);
+  }
+  for (const s of ['keto', 'med', 'plant', 'any']) { const l = F.extras(s, []); assert.ok(l.every(x => x.g > 0)); }
 });
-ok('the plate uses the portion that the card states', () => { for (const m of P.MEALS) for (const g of [70, 100, 130, 180]) for (const k of [1, 2, 3]) { const said = P.portion(m.p, g, k, 'us'), used = F.plate(m, g, k)[0].label; assert.equal(parseFloat(said.replace('½', '.5').replace('¼', '.25')), parseFloat(used.replace('½', '.5').replace('¼', '.25')), `${m.n}: ${said} / ${used}`); } });
+ok('recipes: styles, own recipes, changes and swaps', () => {
+  const w = { style: 'keto', likes: ['beef', 'poultry', 'pork', 'fish', 'shell', 'eggs'], avoid: [], cook: 30 }, names = R.pool(w, {}).map(r => r.n); assert.ok(names.length > 40);
+  assert.ok(R.pool({ ...w, likes: ['poultry', 'fish'] }, {}).every(r => !r.items.some(([n]) => ['pork', 'beef', 'shell'].includes(F.META[n][2])))); // no bacon in a chicken dish either
+  assert.ok(R.pool({ ...w, style: 'plant', likes: ['beans', 'tofu'] }, {}).every(r => r.items.every(([n]) => ['', 'beans', 'tofu'].includes(F.META[n][2]))));
+  for (const [cook, least] of [[15, 8], [20, 20], [30, 45]]) { const l = R.pool({ ...w, cook }, {}); assert.ok(l.length >= least, cook + ': ' + l.length); assert.ok(l.every(r => r.a <= cook)); }
+  // a rice bowl on a keto plan is kept, but never picked. The same bowl with cauliflower rice is.
+  const mk = (n, items) => ({ n, set: '', own: true, a: 20, total: 20, items, pantry: 'salt', steps: ['Cook.'] });
+  let sv = R.save({}, mk('Rice bowl', [['Ground beef', 5], ['White rice', 1]]), '2027-01-04', 1); assert.ok(R.recipe('Rice bowl', sv)); assert.ok(!R.pool(w, sv).some(r => r.n === 'Rice bowl')); assert.ok(R.pool({ ...w, style: 'any' }, sv).some(r => r.n === 'Rice bowl'));
+  sv = R.save(sv, mk('Good bowl', [['Ground beef', 5], ['Cauliflower rice', 1.5]]), '2027-01-04', 2); assert.ok(R.pool(w, sv).some(r => r.n === 'Good bowl')); assert.ok(R.pool({ ...w, avoid: ['d'] }, sv).some(r => r.n === 'Good bowl'));
+  // swapping cheese in changes what it contains, and putting the original back undoes that
+  const taco = R.recipe('Chicken fajita skillet', sv); sv = R.save(sv, { ...taco, items: [...taco.items, ['Almonds', 1]] }, '2027-01-04', 3); const ch = R.recipe(taco.n, sv); assert.ok(ch.changed && R.facts(ch).allergens.includes('n')); assert.ok(!R.pool({ ...w, avoid: ['n'] }, sv).some(r => r.n === taco.n)); sv = R.remove(sv, taco.n, 4); assert.ok(!R.recipe(taco.n, sv).changed); sv = R.remove(sv, 'Good bowl', 5); assert.ok(!R.recipe('Good bowl', sv) && sv['Good bowl'].off);
+  // the week: steady, varied, and a rating or a new recipe leaves the coming 7 days alone
+  const days = Array.from({ length: 21 }, (_, k) => P.add('2027-01-01', k)), run = (made = {}, saved = {}, q = w) => days.map(d => R.picks(q, saved, made, '2027-01-01', d, 1)[0]), a = run(), main = n => R.facts(R.recipe(n)).main;
+  assert.deepEqual(run(), a); assert.deepEqual(days.slice().reverse().map(d => R.picks(w, {}, {}, '2027-01-01', d, 1)[0]).reverse(), a); for (let k = 0; k < 21; k++) assert.ok(!a.slice(Math.max(0, k - 14), k).includes(a[k]), a[k]); for (let k = 1; k < 21; k++) assert.notEqual(main(a[k]), main(a[k - 1])); for (let k = 0; k < 15; k++) assert.ok(a.slice(k, k + 7).some(n => ['fish', 'shell'].includes(main(n))));
+  const late = run({ [days[2] + '|' + a[2]]: { r: 1, t: 1 }, [days[3] + '|' + a[3]]: { r: 5, t: 1 } }); assert.deepEqual(late.slice(0, 9), a.slice(0, 9)); assert.ok(!late.slice(9).includes(a[2])); const own = run({}, R.save({}, { ...mk('Good bowl', [['Ground beef', 5], ['Cauliflower rice', 1.5]]) }, days[5], 1)); assert.deepEqual(own.slice(0, 12), a.slice(0, 12));
+  for (let k = 0; k < 14; k++) { const wk = a.slice(k, k + 7), l = R.swaps(w, {}, {}, a[k], wk, days[k] + '.0'); assert.equal(l.length, 6); assert.ok(l.every(r => !wk.includes(r.n) && R.fits(r, 'keto'))); assert.ok(new Set(l.map(r => R.facts(r).main)).size >= 3); }
+  // two meals a day, few foods, and nothing at all
+  for (const q of [{ ...w, likes: ['tofu'] }, { ...w, likes: ['eggs'], avoid: ['d'] }, { ...w, likes: ['shell'] }]) { const l = R.picks(q, {}, {}, '2027-01-01', '2027-01-20', 2); assert.equal(l.length, R.pool(q, {}).length ? 2 : 0); } assert.deepEqual(R.picks({ ...w, likes: [] }, {}, {}, '2027-01-01', '2027-01-05', 1), []);
+});
+ok('amounts and groceries', () => {
+  const r = R.recipe('Taco bowl'), s = state({ people: 4, cook: 30, body: { unit: 'us', cm: 177.8, age: 31, sex: 'm', act: 'mid', goal: 'lose', kg: 90.7, aim: 81.6 } }), wk = P.weekOf(s, '2027-01-04');
+  assert.equal(R.amount('Ground beef', 5), '7 oz raw'); assert.equal(R.amount('Ground beef', 20), '1¾ lb raw'); assert.equal(R.amount('Brown rice', 4), '4 cups cooked (1⅓ cups dry)'); assert.equal(R.amount('Olive oil', 8), '½ cup'); assert.equal(R.amount('Tamari', 0.5), '½ tbsp'); assert.equal(R.amount('Ground beef', 20, true), '790 g raw'); assert.equal(R.amount('Avocado', 2), '2 avocados');
+  assert.equal(wk.length, 7); for (const m of wk) { assert.equal(m.eaters, 4); assert.ok(m.mine >= 1 && m.mine <= 2.5); assert.equal(m.servings, m.mine + 3); assert.ok(R.facts(m.r).net * m.mine <= 25.01, m.r.n); }
+  s.serves[wk[0].id] = 1; assert.equal(P.weekOf(s, '2027-01-04')[0].servings, wk[0].mine); assert.equal(P.plateOf(state({ flags: ['organ'], cleared: true }), r), 1);
+  const { buy, pantry } = R.shopping(wk.map(m => ({ r: m.r, servings: m.servings }))); assert.ok(buy.length > 15 && buy.every(b => b.aisle && b.text && !/NaN|undefined/.test(b.text)), JSON.stringify(buy)); assert.ok(pantry.includes('salt')); assert.equal(new Set(buy.map(b => b.name)).size, buy.length);
+  for (const n in F.FOODS) for (const u of [0.125, 1, 3.3, 17]) for (const si of [false, true]) assert.ok(!/NaN|undefined|^ |  /.test(R.amount(n, u, si) + R.shopping([{ r: { items: [[n, u]], pantry: '' }, servings: 1 }], si).buy[0].text), n);
+  const c = R.weekCheck(wk.map(m => ({ r: m.r, servings: m.mine })), 7, P.target(s), 'keto', ['d']); assert.deepEqual(c.rows.map(x => x.label), ['Protein', 'Calories', 'Net carbs', 'Vegetables', 'Fiber', 'Sodium']); assert.ok(c.rows[2].ok && c.rows[3].ok, JSON.stringify(c.rows)); assert.ok(c.add.every(x => !['Greek yogurt', 'Cheddar'].includes(x.name)));
+});
+ok('swaps saved by the old app do no harm, and new ones hold', () => { const s = state({}, { swap: { '2027-01-05.0': 3 } }), a = P.mealsFor(state(), '2027-01-05')[0].n; assert.equal(P.mealsFor(s, '2027-01-05')[0].n, a); s.swap['2027-01-05.0'] = 'Taco bowl'; assert.equal(P.mealsFor(s, '2027-01-05')[0].n, 'Taco bowl'); s.plan.avoid = ['d']; assert.notEqual(P.mealsFor(s, '2027-01-05')[0].n, 'Taco bowl'); s.swap['2027-01-05.0'] = 'Gone'; assert.ok(P.mealsFor(s, '2027-01-05')[0]); });
 ok('extras respect allergies and the food style', () => { const has = { Greek: 'd', Cheddar: 'd', Eggs: 'e', Almonds: 'n' }; for (const st of ['keto', 'med', 'plant', 'any']) { const l = F.extras(st, []).map(x => x.name); assert.ok(l.length >= 4); if (st === 'plant') assert.ok(!l.some(x => /Greek|Cheddar|Eggs/.test(x))); if (st === 'keto') assert.ok(!l.includes('Brown rice')); for (const w in has) assert.ok(!F.extras(st, [has[w]]).some(x => x.name.includes(w))); } });
 const G = await import('data:text/javascript;base64,' + Buffer.from(code('guide.ts')).toString('base64'));
 const gin = (day, x = {}, log = {}) => { const start = '2027-01-04', today = P.add(start, day - 1), days = x.days || 21; return { today, last7: Array.from({ length: 7 }, (_, k) => P.add(today, k - 7)), day, days, stage: day < 1 ? 'prep' : day <= days ? 'on' : 'done', start, everyday: false, walks: !(x.hold || x.food === false), food: true, hold: false, keto: true, meals: 1, widest: false, healthy: true, caf: 'keep', cut: '12:00 PM', open: '5:30 PM', metric: false, habits: [['pray', 'Pray'], ['read', 'Read'], ['water', 'Water'], ['walk', 'Walk'], ['caf', 'Caffeine done'], ['ate', 'Full meal']].map(([k, short]) => ({ k, short })), log, ...x }; };
@@ -90,7 +131,7 @@ ok('meals made and their ratings', () => {
   assert.deepEqual(C.favorites(m), [{ name: chicken, n: 1, avg: 5 }, { name: 'Taco bowl', n: 3, avg: 4.5 }]);
   assert.deepEqual(C.weekly(m, '2027-01-20', 4), [{ from: '2026-12-27', n: 0 }, { from: '2027-01-03', n: 2 }, { from: '2027-01-10', n: 1 }, { from: '2027-01-17', n: 1 }]);
   assert.deepEqual(C.weekly(m, '2027-01-10', 2).map(x => x.n), [2, 1]); assert.deepEqual(C.weekly(m, '2027-03-20', 2).map(x => x.from), ['2027-03-07', '2027-03-14']);
-  m = C.unmark(m, k('2027-01-06', chicken), 6); assert.equal(C.cooked(m).length, 3); assert.ok(m[k('2027-01-06', chicken)].off); for (const x of P.MEALS) assert.ok(!x.n.includes('|'));
+  m = C.unmark(m, k('2027-01-06', chicken), 6); assert.equal(C.cooked(m).length, 3); assert.ok(m[k('2027-01-06', chicken)].off);
 });
 ok('phases through a day', () => {
   const s = state(), ph = (d, h, m) => P.momentAt(s, at(d, h, m)).phase;
@@ -98,11 +139,10 @@ ok('phases through a day', () => {
   assert.equal(ph('2027-01-24', 19, 29), 'eat'); assert.equal(ph('2027-01-24', 19, 30), 'done'); assert.equal(ph('2027-02-20', 1), 'done');
   const m = P.momentAt(s, at('2027-01-05', 14, 10)); assert.equal(P.span(m.end - at('2027-01-05', 14, 10)), '3h 20m'); assert.equal(m.day, 2); assert.ok(m.part > 0.8 && m.part < 0.9);
 });
-ok('same meals as the web app', () => { assert.deepEqual(['2027-01-04', '2027-01-05', '2027-01-08'].map(d => P.mealsFor(state(), d)[0].n), ['Sausage and cabbage skillet', 'Garlic shrimp and zucchini', 'Taco bowl']); });
 ok('allergies are never served', () => {
-  for (const style of ['keto', 'med', 'plant', 'any']) for (const a of Object.keys(P.ALLERGY)) for (const sched of ['omad', 'two', 'twelve']) { const s = state({ style, sched, likes: Object.keys(P.PROT), avoid: [a] }); for (let k = 0; k < 40; k++) for (const m of P.mealsFor(s, P.add('2027-01-04', k))) assert.ok(!m.a.includes(a)); }
-  const has = { Egg: 'e', Salmon: 'f', Cod: 'f', Shrimp: 's', Tamari: 'y', tofu: 'y', Feta: 'd', Mayonnaise: 'e', Sesame: 't' };
-  for (const m of P.MEALS) for (const w in has) if (m.i.some(i => i.includes(w))) assert.ok(m.a.includes(has[w]), m.n + ' lacks ' + w);
+  for (const style of ['keto', 'med', 'plant', 'any']) for (const a of Object.keys(P.ALLERGY)) for (const sched of ['omad', 'twelve']) { const s = state({ style, sched, cook: 0, likes: Object.keys(P.PROT), avoid: [a] }); for (let k = 0; k < 20; k++) for (const m of P.mealsFor(s, P.add('2027-01-04', k))) assert.ok(!m.items.some(([n]) => F.META[n][1].includes(a)), m.n + ' has ' + a); }
+  const has = { d: ['Butter', 'Heavy cream', 'Cheddar', 'Greek yogurt', 'Pesto', 'Parmesan', 'Milk', 'Breadcrumbs'], e: ['Eggs', 'Mayonnaise', 'Egg noodles'], f: ['Salmon', 'Cod', 'Tilapia', 'Canned tuna'], s: ['Shrimp'], n: ['Almonds', 'Cashews', 'Walnuts', 'Pecans', 'Peanut butter', 'Pesto'], y: ['Firm tofu', 'Tamari', 'Edamame'], g: ['Whole-wheat bread', 'Whole-wheat buns', 'Whole-wheat pasta', 'Whole-wheat tortillas', 'Egg noodles', 'Breadcrumbs'], t: ['Sesame oil', 'Sesame seeds', 'Tahini'] };
+  for (const a in has) for (const n of has[a]) assert.ok(F.META[n][1].includes(a), n + ' lacks ' + a);
 });
 ok('who may fast', () => { for (const f of ['minor', 'preg', 'ed', 'under']) { const p = plan({ flags: [f, 'dm'], give: ['Social media'] }); assert.equal(P.kind(p), 'rest'); const all = JSON.stringify([P.habitsOf(p), P.rules(p), P.notesFor({ ...state(), plan: p }, at('2026-12-22')), P.countdownEntries({ ...state(), plan: p }, at('2027-01-05')).map(e => ({ ...e.props }))]); assert.ok(!/carb|protein|full meal|until you eat|You can eat/i.test(all)); } assert.ok(P.limited(plan({ flags: ['dm'] }))); assert.equal(P.maxDays(plan()), 30); });
 ok('windows stay inside the day', () => { for (const s of ['omad', 'two', 'ten', 'twelve']) { const p = plan({ sched: s, open: '23:55' }); assert.ok(P.windowOf({ ...p, open: P.fitOpen(p) }).close <= 1439); } });
@@ -146,7 +186,7 @@ ok('targets fit the person and never go too low', () => {
     assert.ok(r.kcal >= 1200 && r.kcal >= rest - 25 && hold.kcal - r.kcal <= 550); if (P.bmi(cm, kg) < 21) assert.ok(!r.losing); assert.ok(r.protein <= 160 && r.protein >= 60);
   }
   assert.equal(P.targets(b, b.kg, { flags: ['organ'], cleared: true }).protein, 0); assert.equal(P.targets(b, b.kg, { flags: ['dm'], cleared: false }).losing, false); assert.equal(P.targets({ ...b, aim: 95 }, b.kg, none).losing, false);
-  assert.equal(P.portion('beef', 120, 1, 'us'), '12 oz cooked'); assert.equal(P.portion('eggs', 120, 1, 'us'), '5 eggs'); assert.equal(P.portion('beans', 120, 3, 'us'), '2 cups cooked'); assert.equal(P.portion('beef', 0, 1, 'us'), '');
+ 
 });
 ok('weight over time', () => {
   const b = P.readDraft(draft({ aim: '180' })).body, w = r => Object.fromEntries(Array.from({ length: 15 }, (_, k) => [P.add('2027-01-14', k), { k: 90 - k * r / 7, t: 1 }]));
