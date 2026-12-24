@@ -35,5 +35,11 @@ export const readList = (x: Reads) => Object.entries(x).filter(([, r]) => !r.off
 export const readOn = (x: Reads, d: string) => readList(x).filter(r => r.d === d).reverse();
 // Where the person left off: the next chapter, or the next book. John 1 for a first reading.
 export const nextUp = (x: Reads): Passage => { const l = readList(x).find(r => r.p)?.p; if (!l) return { b: 'JHN', c: 1, to: 1 }; const i = BOOKS.findIndex(b => b[0] === l.b); if (l.to < BOOKS[i][2]) return { b: l.b, c: l.to + 1, to: l.to + 1 }; return { b: BOOKS[(i + 1) % 66][0], c: 1, to: 1 }; };
-export const logRead = (x: Reads, d: string, what: Passage | string, now = Date.now()): Reads => { const ref = typeof what === 'string' ? what.trim().slice(0, 120) : refOf(what); return ref ? { ...x, [d + '|' + ref]: { d, ref, t: now, ...(typeof what === 'string' ? {} : { p: { b: what.b, c: what.c, to: what.to } }) } } : x; };
+export const logRead = (x: Reads, d: string, what: Passage | string, now = Date.now()): Reads => { const ref = typeof what === 'string' ? what.trim().slice(0, 120) : refOf(what); let id = d + '|' + ref; for (let n = 2; x[id] && !x[id].off; n++) id = `${d}|${ref}|${n}`; return ref ? { ...x, [id]: { d, ref, t: now, ...(typeof what === 'string' ? {} : { p: { b: what.b, c: what.c, to: what.to } }) } } : x; };
+// How often each chapter was read, by "JHN.3"
+export const readCounts = (x: Reads) => { const n: Record<string, number> = {}; for (const { p } of readList(x)) if (p) for (let c = p.c; c <= p.to; c++) n[p.b + '.' + c] = (n[p.b + '.' + c] || 0) + 1; return n; };
+export const chaptersRead = (n: Record<string, number>, b: string) => Array.from({ length: book(b)[2] }, (_, i) => n[b + '.' + (i + 1)] ? 1 : 0).reduce<number>((a, v) => a + v, 0);
+export const often = (n: number) => n === 1 ? 'Read once' : n === 2 ? 'Read twice' : `Read ${n} times`;
+// The fewest times any chapter in this passage was read
+export const passageCount = (n: Record<string, number>, p: Passage) => Math.min(...Array.from({ length: p.to - p.c + 1 }, (_, i) => n[p.b + '.' + (p.c + i)] || 0));
 export const unread = (x: Reads, id: string, now = Date.now()): Reads => x[id] ? { ...x, [id]: { ...x[id], off: true, t: now } } : x;

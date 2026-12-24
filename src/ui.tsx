@@ -4,8 +4,8 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { tap } from './phone';
 
 export const useTheme = () => useColorScheme() === 'dark'
-  ? { bg: '#101217', card: '#1B1E26', ink: '#F4F5F8', dim: '#A9AEBC', line: '#30343F', on: '#8FA6FF', note: '#1C2750', l1: '#26356F', l2: '#3450BD', l2ink: '#FFFFFF' }
-  : { bg: '#FFFFFF', card: '#F3F4F7', ink: '#11131A', dim: '#565B69', line: '#DCDFE6', on: '#1D46E8', note: '#E8EDFF', l1: '#CBD5FF', l2: '#8EA4FF', l2ink: '#11131A' };
+  ? { bg: '#101217', card: '#1B1E26', ink: '#F4F5F8', dim: '#A9AEBC', line: '#30343F', on: '#8FA6FF', note: '#1C2750', l1: '#26356F', l2: '#3450BD', l2ink: '#FFFFFF', done: '#1D5A36', doneInk: '#D5F7E1' }
+  : { bg: '#FFFFFF', card: '#F3F4F7', ink: '#11131A', dim: '#565B69', line: '#DCDFE6', on: '#1D46E8', note: '#E8EDFF', l1: '#CBD5FF', l2: '#8EA4FF', l2ink: '#11131A', done: '#BFEBCD', doneInk: '#0B4A26' };
 export const BLUE = '#1D46E8', CORAL = '#C9371C';
 
 const SIZE = { h1: { fontSize: 30, lineHeight: 34, fontWeight: '800', letterSpacing: -0.5 }, h2: { fontSize: 21, lineHeight: 26, fontWeight: '800' }, b: { fontSize: 16, lineHeight: 22, fontWeight: '700' }, p: { fontSize: 16, lineHeight: 23 }, s: { fontSize: 14, lineHeight: 20 } } as const;

@@ -22,7 +22,7 @@ ok('every food on the menu has its nutrition', () => {
 ok('the plate uses the portion that the card states', () => { for (const m of P.MEALS) for (const g of [70, 100, 130, 180]) for (const k of [1, 2, 3]) { const said = P.portion(m.p, g, k, 'us'), used = F.plate(m, g, k)[0].label; assert.equal(parseFloat(said.replace('½', '.5').replace('¼', '.25')), parseFloat(used.replace('½', '.5').replace('¼', '.25')), `${m.n}: ${said} / ${used}`); } });
 ok('extras respect allergies and the food style', () => { const has = { Greek: 'd', Cheddar: 'd', Eggs: 'e', Almonds: 'n' }; for (const st of ['keto', 'med', 'plant', 'any']) { const l = F.extras(st, []).map(x => x.name); assert.ok(l.length >= 4); if (st === 'plant') assert.ok(!l.some(x => /Greek|Cheddar|Eggs/.test(x))); if (st === 'keto') assert.ok(!l.includes('Brown rice')); for (const w in has) assert.ok(!F.extras(st, [has[w]]).some(x => x.name.includes(w))); } });
 const G = await import('data:text/javascript;base64,' + Buffer.from(code('guide.ts')).toString('base64'));
-const gin = (day, x = {}, log = {}) => { const start = '2027-01-04', today = P.add(start, day - 1), days = x.days || 21; return { today, last7: Array.from({ length: 7 }, (_, k) => P.add(today, k - 7)), day, days, stage: day < 1 ? 'prep' : day <= days ? 'on' : 'done', start, food: true, hold: false, keto: true, meals: 1, widest: false, healthy: true, caf: 'keep', cut: '12:00 PM', open: '5:30 PM', metric: false, habits: [['pray', 'Pray'], ['read', 'Read'], ['water', 'Water'], ['walk', 'Walk'], ['caf', 'Caffeine done'], ['ate', 'Full meal']].map(([k, short]) => ({ k, short })), log, ...x }; };
+const gin = (day, x = {}, log = {}) => { const start = '2027-01-04', today = P.add(start, day - 1), days = x.days || 21; return { today, last7: Array.from({ length: 7 }, (_, k) => P.add(today, k - 7)), day, days, stage: day < 1 ? 'prep' : day <= days ? 'on' : 'done', start, everyday: false, walks: !(x.hold || x.food === false), food: true, hold: false, keto: true, meals: 1, widest: false, healthy: true, caf: 'keep', cut: '12:00 PM', open: '5:30 PM', metric: false, habits: [['pray', 'Pray'], ['read', 'Read'], ['water', 'Water'], ['walk', 'Walk'], ['caf', 'Caffeine done'], ['ate', 'Full meal']].map(([k, short]) => ({ k, short })), log, ...x }; };
 const logOf = (day, l) => Object.fromEntries(l.map((ks, k) => [P.add(P.add('2027-01-04', day - 1), k - l.length), { h: Object.fromEntries(ks.replace('!', '').split(' ').filter(Boolean).map(q => [q, true])), stop: ks.includes('!') }]));
 ok('guidelines fit the day of the plan', () => {
   const at = (d, x, l) => G.guide(gin(d, x, l)), txt = g => JSON.stringify(g);
@@ -63,6 +63,23 @@ ok('reflection: tabs, prompts, recap and journal', () => {
   assert.equal(Q.recap({ done: 4, of: 5, read: 'John 3', prayed: 2, made: ['Taco bowl'] }), '4 of 5 goals, read John 3, prayed for 2, made Taco bowl'); assert.equal(Q.recap({ done: 0, of: 3, read: '', prayed: 0, made: [] }), '0 of 3 goals');
   const log = { '2027-01-04': { note: 'old note', pj: 'p' }, '2027-01-05': { bj: ' b ', feel: 3 }, '2027-01-06': { h: { pray: true } }, '2027-01-09': { note: 'later' } };
   assert.deepEqual(Q.entries(log, '2027-01-06').map(e => e.d.slice(8) + e.k + e.text), ['05bjb', '04pjp', '04noteold note']); assert.equal(Q.entries(log, '2027-01-06', 'note').length, 1);
+});
+ok('chapters show how often they were read', () => {
+  let r = Y.logRead({}, '2027-01-04', { b: 'JHN', c: 3, to: 4 }, 1); r = Y.logRead(r, '2027-01-05', { b: 'JHN', c: 3, to: 3 }, 2); r = Y.logRead(r, '2027-01-05', { b: 'JHN', c: 3, to: 3 }, 3); r = Y.logRead(r, '2027-01-05', 'A plan', 4);
+  const n = Y.readCounts(r); assert.deepEqual(n, { 'JHN.3': 3, 'JHN.4': 1 }); assert.equal(Y.chaptersRead(n, 'JHN'), 2); assert.equal(Y.passageCount(n, { b: 'JHN', c: 3, to: 4 }), 1); assert.equal(Y.passageCount(n, { b: 'JHN', c: 4, to: 5 }), 0); assert.equal(Y.readOn(r, '2027-01-05').length, 3);
+  r = Y.unread(r, Y.readOn(r, '2027-01-05')[0].id); assert.equal(Y.readCounts(r)['JHN.3'], 2); assert.deepEqual([1, 2, 5].map(Y.often), ['Read once', 'Read twice', 'Read 5 times']);
+});
+ok('everyday mode works without a fast', () => {
+  const t = '2027-02-10', after = { ...state(), plan: P.toEveryday(plan(), t) }, p = after.plan, fresh = { ...state(), plan: { ...P.newPlan(new Date(2027, 1, 10)), mode: 'habits', why: 'health', start: t, habits: ['water'] } };
+  assert.ok(!P.isFood(p) && P.eats(p) && !P.eats(fresh.plan)); assert.equal(P.windowOf(p).meals, 2); assert.equal(P.stage(p, '2028-01-01'), 'on'); assert.ok(!P.habitsOf(p).some(h => ['ate', 'give'].includes(h.k)));
+  assert.ok(!P.eats(P.toEveryday(plan({ flags: ['ed'], give: ['TV and streaming'] }), t))); // stays without food content
+  const s = { ...after, log: { '2027-02-07': { h: { pray: true } }, '2027-02-08': { h: { pray: true, water: true } }, '2027-02-09': { h: { water: true } } } };
+  assert.equal(P.streak(s, t), 3); assert.equal(P.streak({ ...s, log: { ...s.log, [t]: { h: { pray: true } } } }, t), 4); assert.equal(P.streak(s, '2027-02-11'), 0);
+  const d = P.progressDays(s, t); assert.equal(d.all.length, 35); assert.equal(P.dayDate(d.all[0]).getDay(), 0); assert.ok(d.all.includes(t)); assert.deepEqual([d.past[0], d.past.at(-1)], ['2027-02-07', t]); assert.deepEqual(P.progressDays(state(), '2027-01-06').past.length, 3); assert.equal(P.progressDays(state(), '2027-01-06').all.length, 21);
+  const m = P.momentAt({ ...s, log: { [t]: { h: { pray: true } } } }, at(t, 9)); assert.equal(m.phase, 'rest'); assert.match(m.big, /^1 of \d$/);
+  for (const x of [s, fresh]) { const e = [...P.countdownEntries(x, at(t, 9)), ...P.checklistEntries(x, at(t, 9))]; assert.ok(e.length > 10); e.forEach(y => storable(y.props)); assert.ok(!/fast|eat|Day \d/i.test(JSON.stringify(e))); const n = P.notesFor(x, at(t, 9)); assert.ok(n.length > 5 && n.length <= 60); assert.ok(!/\bfast|\beat |window/i.test(JSON.stringify(n))); }
+  const back = P.toFast(p, new Date(2027, 1, 10)); assert.ok(P.isFood(back) && back.days === 21 && back.start >= t);
+  for (let day = 1; day < 40; day++) { const g = G.guide(gin(day, { everyday: true, walks: true, food: false, keto: false })); assert.equal(g.when, 'Everyday'); assert.equal(new Set(g.fast).size, 2); assert.ok(!g.care && !/fast|meal|lunch|window|set aside/i.test(JSON.stringify([g.fast, g.discipline])), JSON.stringify(g)); }
 });
 const C = await import('data:text/javascript;base64,' + Buffer.from(code('made.ts')).toString('base64'));
 ok('meals made and their ratings', () => {

@@ -3,12 +3,12 @@ import { View } from 'react-native';
 import { tooLight } from './body';
 import { nextUp, refOf, waiting } from './faith';
 import { guide } from './guide';
-import { add, clock, diff, habitsOf, isFood, iso, mins, stage, windowOf, type State } from './plan';
+import { add, clock, everyday, diff, habitsOf, isFood, iso, kind, mins, stage, windowOf, type State } from './plan';
 import { Note, st, T, useTheme } from './ui';
 
 export function Guidelines({ s, now }: { s: State; now: Date }) {
   const c = useTheme(), p = s.plan!, t = iso(now), food = isFood(p), sg = stage(p, t);
-  const g = guide({ today: t, last7: Array.from({ length: 7 }, (_, k) => add(t, k - 7)), day: diff(p.start, t) + 1, days: p.days, stage: sg, start: p.start, food, hold: food && tooLight(p.body, s.weights), keto: food && p.style === 'keto', meals: windowOf(p).meals, widest: p.sched === 'twelve', healthy: p.flags.includes('none'), caf: food ? p.caf : '', cut: clock(mins(p.cut)), open: clock(mins(p.open)), metric: p.body?.unit === 'si', habits: habitsOf(p).filter(h => sg === 'on' || h.k !== 'give'), log: s.log, waiting: waiting(s.prayers, t), nextRead: refOf(nextUp(s.reads)) });
+  const g = guide({ today: t, last7: Array.from({ length: 7 }, (_, k) => add(t, k - 7)), day: diff(p.start, t) + 1, days: p.days, stage: sg, start: p.start, everyday: everyday(p), walks: everyday(p) ? kind(p) !== 'rest' : food && !tooLight(p.body, s.weights), food, hold: food && tooLight(p.body, s.weights), keto: food && p.style === 'keto', meals: windowOf(p).meals, widest: p.sched === 'twelve', healthy: p.flags.includes('none'), caf: food || everyday(p) ? p.caf : '', cut: clock(mins(p.cut)), open: clock(mins(p.open)), metric: p.body?.unit === 'si', habits: habitsOf(p).filter(h => sg === 'on' || h.k !== 'give'), log: s.log, waiting: waiting(s.prayers, t), nextRead: refOf(nextUp(s.reads)) });
   return <View><T v="h2" style={{ marginTop: 28 }}>Guidelines</T><T dim style={{ marginBottom: 10 }}>{g.when}</T>
     {g.care ? <Note><T v="b" style={{ fontWeight: '600' }}>{g.care}</T></Note> : null}
     <View style={{ gap: 9 }}>{g.fast.map(x => <View key={x} style={{ flexDirection: 'row', gap: 10 }}><T dim>•</T><T style={{ flex: 1 }}>{x}</T></View>)}</View>
