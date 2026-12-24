@@ -1,21 +1,23 @@
 // All the rules of a plan: who may fast, when to eat, what to eat, what to tick. No UI and no phone APIs here, so it can be tested alone.
 
-import { tooLight, type Body, type Weights } from './body';
+import { currentKg, targets, tooLight, type Body, type Weights } from './body';
 import type { Prayers, Reading, Reads } from './faith';
 import type { Made } from './made';
+import { blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
 export type Why = 'faith' | 'health' | 'both';
 export type Sched = 'omad' | 'two' | 'ten' | 'twelve';
 export type Style = 'keto' | 'med' | 'plant' | 'any';
 export type Plan = {
   mode?: 'fast' | 'habits' | ''; // habits: no fast, just the daily goals. A plan from before this existed is a fast.
   why: Why | ''; flags: string[]; cleared: boolean; asked: boolean; days: number; start: string; sched: Sched | ''; open: string; style: Style | '';
+  people?: number; cook?: number; // who eats at home, oneself included, and the most active minutes for a meal (0 for any)
   likes: string[]; avoid: string[]; caf: 'keep' | 'taper' | 'none' | ''; cut: string; habits: string[]; own: string[]; give: string[]; body?: Body | null;
 };
 export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number }; // note, pj, bj and feel: see reflect.ts
 export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string };
-export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, number>; shop: Record<string, boolean>; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders };
+export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders };
 
-export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, shop: {}, weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' } });
+export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' } });
 
 /* ---- dates: a day is "2027-01-04" in the phone's own calendar ---- */
 export const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -44,40 +46,10 @@ export const PROT: Record<string, string> = { beef: 'Beef', poultry: 'Chicken an
 export const ALLERGY: Record<string, string> = { d: 'Dairy', e: 'Egg', f: 'Fish', s: 'Shellfish', n: 'Nuts', y: 'Soy', g: 'Gluten', t: 'Sesame' };
 export const HABITS: Record<string, string> = { pray: 'Pray', water: 'Drink water through the day', read: 'Read scripture or a book', walk: 'Take an easy walk', journal: 'Write a few lines', sleep: 'In bed on time' };
 const SHORT: Record<string, string> = { pray: 'Pray', water: 'Water', read: 'Read', walk: 'Walk', journal: 'Write', sleep: 'Bed on time', caf: 'Caffeine done', ate: 'Full meal', give: 'Set aside' };
+export const COOK: [number, string][] = [[15, 'Up to 15 min'], [20, 'Up to 20 min'], [30, 'Up to 30 min'], [0, 'Any']];
 export const GIVE = ['Social media', 'TV and streaming', 'Video games', 'Online shopping', 'Music and podcasts'];
 
-export type Meal = { n: string; s: string[]; p: string; a: string[]; i: string[]; h: string };
-// name | styles | protein | allergens | ingredients | how
-export const MEALS: Meal[] = `Taco bowl|k|beef||Ground beef,Cauliflower rice,Salsa,Avocado,Lettuce|Brown the beef with cumin and chili, then pile it over cauliflower rice.
-Sheet-pan chicken thighs|k m|poultry||Chicken thighs,Broccoli,Olive oil,Lemon|Roast at 425°F until the chicken reaches 165°F, about 35 minutes.
-Unstuffed pepper skillet|k|beef||Ground beef,Bell peppers,Onion,Tomato sauce|Brown the beef, add peppers and a little sauce, simmer 15 minutes.
-Bunless burgers and slaw|k|beef|e|Ground beef,Cabbage,Mayonnaise,Pickles|Grill to 160°F and serve with slaw.
-Salmon and asparagus|k m|fish|f|Salmon,Asparagus,Olive oil,Lemon|Roast together at 400°F for 12 to 15 minutes.
-Flank steak and salad|k|beef||Flank steak,Salad greens,Cucumber,Olive oil|Sear, rest 10 minutes, and slice against the grain.
-Pot roast with radishes|k|beef||Chuck roast,Radishes,Carrots,Beef broth|Slow cook 8 hours. Check the broth label.
-Pork chops and green beans|k|pork||Pork chops,Green beans,Garlic,Olive oil|Sear to 145°F and rest 3 minutes.
-Sausage and cabbage skillet|k|pork||Pork sausage,Cabbage,Onion|Cook the sausage to 160°F, then the cabbage in the same pan.
-Garlic shrimp and zucchini|k m|shell|s|Shrimp,Zucchini,Garlic,Olive oil|Cook the shrimp 2 minutes a side, then the zucchini.
-Vegetable frittata|k m|eggs|e d|Eggs,Spinach,Mushrooms,Feta|Start on the stove and finish at 375°F.
-Egg roll in a bowl|k|pork|y t|Ground pork,Cabbage,Tamari,Sesame oil|Cook the pork to 160°F, toss in the cabbage, season.
-Crispy tofu and broccoli|k p|tofu|y|Firm tofu,Broccoli,Garlic,Olive oil|Press the tofu, then roast at 425°F for 30 minutes.
-Tofu coconut curry|k p|tofu|y|Firm tofu,Coconut milk,Spinach,Curry powder|Simmer everything 15 minutes.
-Herb egg salad lettuce cups|k|eggs|e|Eggs,Mayonnaise,Celery,Lettuce|Boil 10 minutes, chop and mix.
-Turkey meatballs and squash|k m|poultry|e|Ground turkey,Eggs,Spaghetti squash,Tomato sauce|Bake the meatballs to 165°F and serve over squash.
-Chicken, rice and beans|b|poultry||Chicken breast,Brown rice,Black beans,Salsa|Cook the chicken to 165°F and build a bowl.
-Beef and potato stew|b|beef||Stew beef,Potatoes,Carrots,Beef broth|Simmer 2 hours until tender. Check the broth label.
-Pork tenderloin and sweet potato|b|pork||Pork tenderloin,Sweet potatoes,Green beans|Roast to 145°F and rest 3 minutes.
-Fish tacos|b|fish|f|Cod,Corn tortillas,Cabbage,Lime|Pan-fry the cod and fill warm tortillas.
-Shrimp and rice bowl|b|shell|s|Shrimp,Brown rice,Cucumber,Lime|Cook the shrimp 2 minutes a side.
-Eggs, potatoes and greens|b|eggs|e|Eggs,Potatoes,Spinach,Onion|Crisp the potatoes first, then add eggs and greens.
-Lentil soup|m p|beans||Lentils,Carrots,Celery,Canned tomatoes|Simmer 30 minutes, finish with olive oil.
-Chickpea and cucumber salad|m p|beans||Chickpeas,Cucumber,Tomatoes,Olive oil|Toss with lemon and herbs.
-White bean and kale skillet|m p|beans||White beans,Kale,Garlic,Olive oil|Wilt the kale, add beans, warm through.
-Black bean chili|p b|beans||Black beans,Canned tomatoes,Bell peppers,Onion|Simmer 40 minutes with chili and cumin.
-Chickpea coconut curry|p b|beans||Chickpeas,Coconut milk,Spinach,Brown rice|Simmer 20 minutes and serve over rice.
-Tofu rice bowl|p b|tofu|y|Firm tofu,Brown rice,Broccoli,Lime|Roast the tofu until crisp.
-Baked cod and tomatoes|m|fish|f|Cod,Tomatoes,Olives,Olive oil|Bake at 400°F for 12 to 15 minutes.
-Chicken and chickpea tray bake|m|poultry||Chicken thighs,Chickpeas,Tomatoes,Lemon|Roast at 425°F until 165°F.`.split('\n').map(r => { const [n, s, p, a, i, h] = r.split('|'); return { n, s: s.split(' '), p, a: a ? a.split(' ') : [], i: i.split(','), h }; });
+export type Slot = Recipe & { id: string };
 
 /* ---- the plan ---- */
 export const newPlan = (now = new Date()): Plan => {
@@ -109,13 +81,20 @@ export function habitsOf(p: Plan): Habit[] {
   r.push({ k: 'ate', n: windowOf(p).meals > 1 ? 'Ate full meals' : 'Ate a full meal', short: windowOf(p).meals > 1 ? 'Full meals' : 'Full meal' });
   return r;
 }
-const KEY: Record<string, string> = { keto: 'k', med: 'm', plant: 'p' };
-export const matching = (p: Plan) => MEALS.filter(m => (p.style === 'any' ? !m.s.includes('k') || m.s.length > 1 : m.s.includes(KEY[p.style])) && p.likes.includes(m.p) && !m.a.some(a => p.avoid.includes(a)));
-export function mealsFor(s: State, date: string): (Meal & { id: string })[] {
-  const p = s.plan!, l = matching(p), n = windowOf(p).meals, b = diff('2026-01-01', date) * n;
-  if (!l.length) return [];
-  return Array.from({ length: n }, (_, k) => { const id = date + '.' + k; return { ...l[(((b + k + (s.swap[id] || 0)) % l.length) + l.length) % l.length], id }; });
+export const want = (p: Plan): Want => ({ style: p.style || 'any', likes: p.likes, avoid: p.avoid, cook: p.cook ?? 30 });
+export const matching = (p: Plan, saved?: Recipes) => pool(want(p), saved);
+// A day's meals: the app's picks, with the swaps on top. A swap holds the name of a recipe.
+export function mealsFor(s: State, date: string): Slot[] {
+  const p = s.plan!, n = windowOf(p).meals, w = want(p), l = picks(w, s.recipes, s.made, date < p.start ? date : p.start, date, n);
+  return Array.from({ length: n }, (_, k) => { const id = date + '.' + k, x = s.swap[id], own = typeof x === 'string' ? recipe(x, s.recipes) : undefined, r = own && !blocked(own, w).length ? own : recipe(l[k] || '', s.recipes); return r ? [{ ...r, id }] : []; }).flat();
 }
+/* How many eat it, and how many servings that makes: one's own plate, sized to the protein target, and one serving for everyone else. */
+export const family = (p: Plan) => Math.max(1, p.people || 1);
+export const eaters = (s: State, id: string) => s.serves[id] ?? family(s.plan!);
+export const target = (s: State) => { const p = s.plan, h = { flags: p?.flags || [], cleared: !!p?.cleared }; return p?.body && !tooLight(p.body, s.weights) ? targets(p.body, currentKg(s.weights, p.body.kg), h) : null; };
+export const plateOf = (s: State, r: Recipe) => { const p = s.plan!, base = recipe(r.n, s.recipes) || r; return plateSize(base, p.flags.includes('organ') ? 0 : target(s)?.protein || 0, windowOf(p).meals, p.style || 'any'); };
+export type Planned = { id: string; date: string; k: number; r: Recipe; eaters: number; mine: number; servings: number };
+export const weekOf = (s: State, from: string, days = 7): Planned[] => Array.from({ length: days }, (_, d) => add(from, d)).flatMap(date => mealsFor(s, date).map((r, k) => { const e = eaters(s, r.id), mine = plateOf(s, r); return { id: r.id, date, k, r, eaters: e, mine, servings: mine + e - 1 }; }));
 export const stage = (p: Plan, today: string): 'prep' | 'on' | 'done' => { if (everyday(p)) return 'on'; const i = diff(p.start, today); return i < 0 ? 'prep' : i < p.days ? 'on' : 'done'; };
 export function rules(p: Plan): string[] {
   if (everyday(p)) return ['Three or four goals you’ll really do beat eight you won’t.', 'A missed day is only a missed day. Pick it up tomorrow.', 'Change your goals any time with Edit plan.'];
@@ -138,12 +117,6 @@ export function progressDays(s: State, today: string): { all: string[]; past: st
   const from = add(today, -dayDate(today).getDay() - 28), all = Array.from({ length: 35 }, (_, i) => add(from, i)), first = all.find(d => doneCount(s, d) > 0) || today;
   return { all, past: all.filter(d => d <= today && d >= first) };
 }
-export function groceries(s: State, from: string): [string, number][] {
-  const c: Record<string, number> = {};
-  for (let k = 0; k < 7; k++) mealsFor(s, add(from, k)).forEach(m => m.i.forEach(x => (c[x] = (c[x] || 0) + 1)));
-  return Object.entries(c).sort((a, b) => a[0].localeCompare(b[0]));
-}
-
 /* ---- what is happening at one moment: the app's ring and the widget both read this ---- */
 export type Moment = { phase: 'none' | 'prep' | 'fast' | 'eat' | 'paused' | 'done' | 'rest'; label: string; big: string; from: number; end: number; part: number; line: string; meal: string; day: number; total: number };
 export function momentAt(s: State, at: Date): Moment {

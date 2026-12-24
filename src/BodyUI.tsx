@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
-import { ACT, canLose, chart, currentKg, isAsk, readDraft, SEX, showKg, targets, tooLight, toKg, weighIns, weightNote, type BodyDraft, type Health } from './body';
-import { add, fmt, iso, type State } from './plan';
+import { ACT, canLose, chart, currentKg, isAsk, readDraft, SEX, showKg, tooLight, toKg, weighIns, weightNote, type BodyDraft, type Health } from './body';
+import { add, fmt, iso, target, type State } from './plan';
 import { Btn, Chip, Note, Option, st, T, useTheme } from './ui';
 
 const useField = () => { const c = useTheme(); return { backgroundColor: c.card, borderColor: c.line, borderWidth: 2, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, fontSize: 17, color: c.ink, textAlign: 'center' as const, width: 84 }; };
@@ -30,8 +30,7 @@ export function BodyForm({ d, health, onChange, onSkip }: { d: BodyDraft; health
   );
 }
 
-const health = (s: State): Health => ({ flags: s.plan!.flags, cleared: s.plan!.cleared });
-export const targetsOf = (s: State) => s.plan?.body && !tooLight(s.plan.body, s.weights) ? targets(s.plan.body, currentKg(s.weights, s.plan.body.kg), health(s)) : null;
+export const targetsOf = target;
 
 export function Targets({ s }: { s: State }) {
   const c = useTheme(), t = targetsOf(s); if (!t) return null;

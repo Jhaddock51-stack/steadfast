@@ -4,18 +4,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { draftOf, readDraft } from './body';
 import { BodyForm } from './BodyUI';
 import { Pick } from './Pick';
-import { ALLERGY, clock, everyday, FLAGS, fitOpen, GIVE, HABITS, isFood, iso, kind, limited, matching, maxDays, newPlan, PROT, SCHED, STYLE, WHY, windowOf, type Plan, type Sched, type Style } from './plan';
+import { ALLERGY, clock, COOK, everyday, FLAGS, fitOpen, GIVE, HABITS, isFood, iso, kind, limited, matching, maxDays, newPlan, PROT, SCHED, STYLE, WHY, windowOf, type Plan, type Sched, type Style } from './plan';
 import { Btn, Chip, Note, Option, st, T, useTheme } from './ui';
 import { Summary } from './screens';
 
-type Step = 'mode' | 'why' | 'safe' | 'clear' | 'body' | 'give' | 'sched' | 'length' | 'style' | 'foods' | 'caf' | 'habits' | 'review';
-const stepsOf = (p: Plan): Step[] => { const k = kind(p); if (everyday(p)) return ['mode', 'why', 'habits', 'review']; return ['mode', 'why', 'safe', ...(k === 'ask' ? ['clear' as const] : []), ...(k === 'rest' ? ['give' as const, 'length' as const] : ['body' as const, 'sched' as const, 'length' as const, 'style' as const, 'foods' as const, 'caf' as const]), 'habits', 'review']; };
+type Step = 'mode' | 'why' | 'safe' | 'clear' | 'body' | 'give' | 'sched' | 'length' | 'style' | 'foods' | 'cook' | 'caf' | 'habits' | 'review';
+const stepsOf = (p: Plan): Step[] => { const k = kind(p); if (everyday(p)) return ['mode', 'why', 'habits', 'review']; return ['mode', 'why', 'safe', ...(k === 'ask' ? ['clear' as const] : []), ...(k === 'rest' ? ['give' as const, 'length' as const] : ['body' as const, 'sched' as const, 'length' as const, 'style' as const, 'foods' as const, 'cook' as const, 'caf' as const]), 'habits', 'review']; };
 const flip = (a: string[], v: string) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
 
 export function Setup({ from, canCancel, onCancel, onSave }: { from: Plan; canCancel: boolean; onCancel: () => void; onSave: (p: Plan) => void }) {
   const c = useTheme(), inset = useSafeAreaInsets(), [p, setP] = useState(from), [i, setI] = useState(0), [own, setOwn] = useState(''), [bd, setBd] = useState(draftOf(from.body)), [days, setDays] = useState(String(from.days)), scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const set = (x: Partial<Plan>) => setP(o => ({ ...o, ...x }));
-  const steps = stepsOf(p), step = steps[Math.min(i, steps.length - 1)], n = matching(p).length, today = iso(new Date()), read = readDraft(bd);
+  const steps = stepsOf(p), step = steps[Math.min(i, steps.length - 1)], n = matching({ ...p, cook: 0 }).length, today = iso(new Date()), read = readDraft(bd);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [i]);
   useEffect(() => { setDays(String(p.days)); }, [p.days, i]);
   const field = { backgroundColor: c.card, borderColor: c.line, borderWidth: 2, borderRadius: 12, paddingHorizontal: 13, minHeight: 48, fontSize: 16, color: c.ink };
@@ -47,7 +47,11 @@ export function Setup({ from, canCancel, onCancel, onSave }: { from: Plan; canCa
     foods: () => ['What do you like?', "Pick everything you'd happily eat.", <View>
       <View style={st.chips}>{Object.entries(PROT).filter(([k]) => (p.style !== 'plant' || ['beans', 'tofu'].includes(k)) && (p.style !== 'keto' || k !== 'beans')).map(([k, t]) => <Chip key={k} on={p.likes.includes(k)} label={t} onPress={() => set({ likes: flip(p.likes, k) })} />)}</View>
       <T v="b">Leave out</T><View style={st.chips}>{Object.entries(ALLERGY).map(([k, t]) => <Chip key={k} on={p.avoid.includes(k)} label={t} onPress={() => set({ avoid: flip(p.avoid, k) })} />)}</View>
-      <Note>{`${n ? `${n} ${n === 1 ? 'meal matches' : 'meals match'}.${n < 4 ? ' Pick more foods for variety.' : ''}` : 'No meals match yet.'} With an allergy, still check every label. Packaged foods can contain things a recipe doesn't list.`}</Note></View>, n > 0],
+      <Note>{`${n ? `${n} ${n === 1 ? 'recipe matches' : 'recipes match'}.${n < 4 ? ' Pick more foods for variety.' : ''}` : 'No recipes match yet.'} With an allergy, still check every label. Packaged foods can contain things a recipe doesn't list.`}</Note></View>, n > 0],
+    cook: () => ['How do you cook at home?', 'Recipes and groceries are sized from this.', <View>
+      <T v="b">How many people eat, you included?</T><View style={st.chips}>{[1, 2, 3, 4, 5, 6, 7, 8].map(k => <Chip key={k} on={p.people === k} label={k === 1 ? 'Just me' : String(k)} onPress={() => set({ people: k })} />)}</View>
+      <T v="b">How long do you want to spend cooking?</T><T v="s" dim>Hands-on time. Oven and slow cooker time isn't counted.</T><View style={st.chips}>{COOK.map(([k, t]) => <Chip key={k} on={p.cook === k} label={t} onPress={() => set({ cook: k })} />)}</View>
+      <Note>{(l => `${l} ${l === 1 ? 'recipe fits' : 'recipes fit'} your answers.${l < 7 ? ' More time or more foods gives you more variety.' : ''}`)(matching(p).length)}</Note></View>, !!p.people && p.cook !== undefined && matching(p).length > 0],
     caf: () => ['What about caffeine?', 'Stopping suddenly often brings headaches.', <View style={{ gap: 10 }}>
       <Option on={p.caf === 'keep'} title="Keep it, with a cutoff" sub="Coffee, tea or a sugar-free energy drink" onPress={() => set({ caf: 'keep' })} /><Option on={p.caf === 'taper'} title="Taper off" sub="Step down gradually" onPress={() => set({ caf: 'taper' })} /><Option on={p.caf === 'none'} title="I don't have any" onPress={() => set({ caf: 'none' })} />
       {p.caf === 'keep' ? line('Finish caffeine by', <Pick mode="time" label="Finish caffeine by" value={p.cut} onChange={v => set({ cut: v })} />) : null}

@@ -7,7 +7,8 @@ import Svg, { Path } from 'react-native-svg';
 import { currentKg } from './src/body';
 import { allowed, askToNotify, drawWidgets, onWidgetTap, planAlerts, tap, widgetEntries } from './src/phone';
 import { add, blank, eats, harvest, iso, newPlan, stage, toFast, type Plan, type State } from './src/plan';
-import { Meals, PlanTab, Progress, Today } from './src/screens';
+import { PlanTab, Progress, Today } from './src/screens';
+import { MealsTab } from './src/MealsUI';
 import { Setup } from './src/Setup';
 import { T, useTheme } from './src/ui';
 
@@ -70,7 +71,7 @@ function Main() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={shown === 'today' ? 'light' : 'auto'} />
       <View style={{ flex: 1 }}>
-        {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} /> : shown === 'meals' ? <Meals s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
+        {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} /> : shown === 'meals' ? <MealsTab s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
           : <PlanTab s={s} set={set} now={now} alerts={alerts} onAlerts={v => { void turnOn(v); }} onEdit={() => setEdit('edit')} onFast={() => setEdit('fast')} onWipe={() => { setTab('today'); set(() => blank()); }} />}
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, paddingBottom: inset.bottom, backgroundColor: c.bg }}>
