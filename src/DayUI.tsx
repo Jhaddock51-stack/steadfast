@@ -4,7 +4,7 @@ import { showKg } from './body';
 import { FaithDay } from './FaithUI';
 import { Drop, Stars } from './FoodUI';
 import { cooked, madeKey, mark } from './made';
-import { add, diff, fmt, habitsOf, isFood, iso, mealsFor, type State } from './plan';
+import { add, diff, eats, everyday, fmt, habitsOf, isFood, iso, mealsFor, type State } from './plan';
 import type { Kind } from './reflect';
 import { Reflection } from './ReflectUI';
 import { Btn, Note, Row, st, T, useTheme } from './ui';
@@ -13,15 +13,15 @@ type Set = (f: (s: State) => State) => void;
 export const dayTitle = (d: string, t: string) => d === t ? 'Today' : d === add(t, -1) ? 'Yesterday' : fmt(d, { weekday: 'long', month: 'short', day: 'numeric', ...(d.slice(0, 4) === t.slice(0, 4) ? {} : { year: 'numeric' }) });
 
 export function DaySheet({ day: d, tab, open, s, set }: { day: string; tab?: Kind; open: (d: string | null) => void; s: State; set: Set }) {
-  const c = useTheme(), p = s.plan!, t = iso(new Date()), i = diff(p.start, d), on = i >= 0 && i < p.days, l = s.log[d] || {}, food = isFood(p), H = habitsOf(p).filter(h => on || h.k !== 'give'), n = H.filter(h => l.h?.[h.k]).length;
-  const made = food ? cooked(s.made).filter(x => x.date === d) : [], plan = food && on ? mealsFor(s, d).filter(m => !made.some(x => x.name === m.n)) : [], kg = food && p.body ? s.weights[d]?.k : 0, near = d === t || d === add(t, -1);
+  const c = useTheme(), p = s.plan!, t = iso(new Date()), i = diff(p.start, d), all = everyday(p), on = all || (i >= 0 && i < p.days), l = s.log[d] || {}, food = eats(p), H = habitsOf(p).filter(h => on || h.k !== 'give'), n = H.filter(h => l.h?.[h.k]).length;
+  const made = food ? cooked(s.made).filter(x => x.date === d) : [], plan = isFood(p) && on ? mealsFor(s, d).filter(m => !made.some(x => x.name === m.n)) : [], kg = food && p.body ? s.weights[d]?.k : 0, near = d === t || d === add(t, -1);
   const log = (x: object) => set(o => ({ ...o, log: { ...o.log, [d]: { ...o.log[d], ...x } } })), H3 = ({ children }: { children: string }) => <T v="h2" style={{ fontSize: 18, marginTop: 26, marginBottom: 6 }}>{children}</T>;
   const go = (label: string, to: string, off: boolean) => <Pressable accessibilityRole="button" accessibilityState={{ disabled: off }} disabled={off} onPress={() => open(to)} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}><T v="b">{label}</T></Pressable>;
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => open(null)}>
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <View style={[st.between, { alignItems: 'flex-start', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10 }]}>
-          <View style={{ flex: 1 }}><T v="h1" style={{ fontSize: 26, lineHeight: 32 }}>{dayTitle(d, t)}</T><T dim>{(i < 0 ? 'Before your plan' : on ? `Day ${i + 1} of ${p.days}` : 'After your plan') + (near ? ', ' + fmt(d, { weekday: 'long', month: 'short', day: 'numeric' }) : '')}</T></View>
+          <View style={{ flex: 1 }}><T v="h1" style={{ fontSize: 26, lineHeight: 32 }}>{dayTitle(d, t)}</T><T dim>{(all ? 'Everyday' : i < 0 ? 'Before your plan' : on ? `Day ${i + 1} of ${p.days}` : 'After your plan') + (near ? ', ' + fmt(d, { weekday: 'long', month: 'short', day: 'numeric' }) : '')}</T></View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => open(null)} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.card }}><T v="b">✕</T></Pressable></View>
         <ScrollView key={d} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}>
           <View style={{ flexDirection: 'row', borderRadius: 14, padding: 4, backgroundColor: c.card }}>{go('‹ Day before', add(d, -1), false)}{go('Day after ›', add(d, 1), d >= t)}</View>

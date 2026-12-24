@@ -4,12 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { draftOf, readDraft } from './body';
 import { BodyForm } from './BodyUI';
 import { Pick } from './Pick';
-import { ALLERGY, clock, FLAGS, fitOpen, GIVE, HABITS, isFood, iso, kind, limited, matching, maxDays, PROT, SCHED, STYLE, WHY, windowOf, type Plan, type Sched, type Style } from './plan';
+import { ALLERGY, clock, everyday, FLAGS, fitOpen, GIVE, HABITS, isFood, iso, kind, limited, matching, maxDays, newPlan, PROT, SCHED, STYLE, WHY, windowOf, type Plan, type Sched, type Style } from './plan';
 import { Btn, Chip, Note, Option, st, T, useTheme } from './ui';
 import { Summary } from './screens';
 
-type Step = 'why' | 'safe' | 'clear' | 'body' | 'give' | 'sched' | 'length' | 'style' | 'foods' | 'caf' | 'habits' | 'review';
-const stepsOf = (p: Plan): Step[] => { const k = kind(p); return ['why', 'safe', ...(k === 'ask' ? ['clear' as const] : []), ...(k === 'rest' ? ['give' as const, 'length' as const] : ['body' as const, 'sched' as const, 'length' as const, 'style' as const, 'foods' as const, 'caf' as const]), 'habits', 'review']; };
+type Step = 'mode' | 'why' | 'safe' | 'clear' | 'body' | 'give' | 'sched' | 'length' | 'style' | 'foods' | 'caf' | 'habits' | 'review';
+const stepsOf = (p: Plan): Step[] => { const k = kind(p); if (everyday(p)) return ['mode', 'why', 'habits', 'review']; return ['mode', 'why', 'safe', ...(k === 'ask' ? ['clear' as const] : []), ...(k === 'rest' ? ['give' as const, 'length' as const] : ['body' as const, 'sched' as const, 'length' as const, 'style' as const, 'foods' as const, 'caf' as const]), 'habits', 'review']; };
 const flip = (a: string[], v: string) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
 
 export function Setup({ from, canCancel, onCancel, onSave }: { from: Plan; canCancel: boolean; onCancel: () => void; onSave: (p: Plan) => void }) {
@@ -22,7 +22,10 @@ export function Setup({ from, canCancel, onCancel, onSave }: { from: Plan; canCa
   const line = (label: string, right: ReactNode) => <View style={[st.between, { minHeight: 52, marginTop: 12 }]}><T v="b" style={{ flex: 1 }}>{label}</T>{right}</View>;
 
   const view: Record<Step, () => [string, string, ReactNode, boolean]> = {
-    why: () => ['What is this fast for?', 'A few questions, then you get a plan built from your answers.', <View style={{ gap: 10 }}>{WHY.map(([k, t, s]) => <Option key={k} on={p.why === k} title={t} sub={s} onPress={() => set({ why: k, habits: k === 'health' ? p.habits.filter(h => h !== 'pray') : [...new Set(['pray', ...p.habits])] })} />)}</View>, !!p.why],
+    mode: () => ['What would you like to do?', 'You can switch any time.', <View style={{ gap: 10 }}>
+      <Option on={p.mode === 'fast' || (!p.mode && !!p.why)} title="Plan a fast" sub="A set number of days, with your habits along the way" onPress={() => { if (everyday(p)) { const n = newPlan(); set({ mode: 'fast', start: n.start, days: n.days }); } else set({ mode: 'fast' }); }} />
+      <Option on={everyday(p)} title="Just build habits" sub="A daily checklist, reading, prayer and journal. No fasting." onPress={() => set({ mode: 'habits', start: today })} /></View>, !!p.mode || !!p.why],
+    why: () => [everyday(p) ? 'What are these habits for?' : 'What is this fast for?', 'A few questions, then you get a plan built from your answers.', <View style={{ gap: 10 }}>{WHY.map(([k, t, s]) => <Option key={k} on={p.why === k} title={t} sub={s} onPress={() => set({ why: k, habits: k === 'health' ? p.habits.filter(h => h !== 'pray') : [...new Set(['pray', ...p.habits])] })} />)}</View>, !!p.why],
     safe: () => {
       const pick = (v: string) => { const flags = v === 'none' ? ['none'] : flip(p.flags.filter(x => x !== 'none'), v), next = { ...p, flags, cleared: false, asked: false }; set({ flags, cleared: false, asked: false, ...(kind(next) === 'ask' ? { sched: '' as const, style: '' as const } : {}) }); };
       return ['Do any of these apply to you?', 'Fasting is risky for some people. Your answer changes the plan.', <View style={{ gap: 10 }}>{FLAGS.map(([k, t]) => <Option key={k} on={p.flags.includes(k)} title={t} onPress={() => pick(k)} />)}<Option on={p.flags.includes('none')} title="None of these" onPress={() => pick('none')} /></View>, p.flags.length > 0];

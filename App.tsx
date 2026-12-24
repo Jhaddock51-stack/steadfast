@@ -6,7 +6,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import Svg, { Path } from 'react-native-svg';
 import { currentKg } from './src/body';
 import { allowed, askToNotify, drawWidgets, onWidgetTap, planAlerts, tap, widgetEntries } from './src/phone';
-import { add, blank, harvest, isFood, iso, newPlan, stage, type Plan, type State } from './src/plan';
+import { add, blank, eats, harvest, iso, newPlan, stage, toFast, type Plan, type State } from './src/plan';
 import { Meals, PlanTab, Progress, Today } from './src/screens';
 import { Setup } from './src/Setup';
 import { T, useTheme } from './src/ui';
@@ -16,7 +16,7 @@ type Tab = 'today' | 'meals' | 'progress' | 'plan';
 const TABS: [Tab, string, string][] = [['today', 'Today', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2'], ['meals', 'Meals', 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4'], ['progress', 'Progress', 'M5 20v-7M12 20V5M19 20v-10'], ['plan', 'Plan', 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6']];
 
 function Main() {
-  const c = useTheme(), inset = useSafeAreaInsets(), [s, setS] = useState<State | null>(null), [tab, setTab] = useState<Tab>('today'), [edit, setEdit] = useState<'' | 'edit' | 'rest'>(''), [now, setNow] = useState(new Date()), [alerts, setAlerts] = useState(false);
+  const c = useTheme(), inset = useSafeAreaInsets(), [s, setS] = useState<State | null>(null), [tab, setTab] = useState<Tab>('today'), [edit, setEdit] = useState<'' | 'edit' | 'rest' | 'fast'>(''), [now, setNow] = useState(new Date()), [alerts, setAlerts] = useState(false);
   const live = useRef<State>(blank()), busy = useRef(Promise.resolve()), later = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Keeps, draws and plans one state. Runs one at a time, and always takes in the widget's ticks before it draws over them.
@@ -62,19 +62,19 @@ function Main() {
   };
   if (!p || edit) {
     const base = p?.body ? { ...p, body: { ...p.body, kg: currentKg(s.weights, p.body.kg) } } : p;
-    const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1) } : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;
+    const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1) } : edit === 'fast' ? toFast(base, now) : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;
     return <><StatusBar style="auto" /><Setup from={from} canCancel={!!p} onCancel={() => setEdit('')} onSave={saved} /></>;
   }
-  const shown = tab === 'meals' && !isFood(p) ? 'today' : tab;
+  const shown = tab === 'meals' && !eats(p) ? 'today' : tab;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={shown === 'today' ? 'light' : 'auto'} />
       <View style={{ flex: 1 }}>
-        {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} /> : shown === 'meals' ? <Meals s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
-          : <PlanTab s={s} set={set} now={now} alerts={alerts} onAlerts={v => { void turnOn(v); }} onEdit={() => setEdit('edit')} onWipe={() => { setTab('today'); set(() => blank()); }} />}
+        {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} /> : shown === 'meals' ? <Meals s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
+          : <PlanTab s={s} set={set} now={now} alerts={alerts} onAlerts={v => { void turnOn(v); }} onEdit={() => setEdit('edit')} onFast={() => setEdit('fast')} onWipe={() => { setTab('today'); set(() => blank()); }} />}
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, paddingBottom: inset.bottom, backgroundColor: c.bg }}>
-        {TABS.filter(t => t[0] !== 'meals' || isFood(p)).map(([k, n, d]) => <Pressable key={k} accessibilityRole="tab" accessibilityLabel={n} accessibilityState={{ selected: shown === k }} onPress={() => { tap(); setTab(k); }} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}>
+        {TABS.filter(t => t[0] !== 'meals' || eats(p)).map(([k, n, d]) => <Pressable key={k} accessibilityRole="tab" accessibilityLabel={n} accessibilityState={{ selected: shown === k }} onPress={() => { tap(); setTab(k); }} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}>
           <Svg width={25} height={25} viewBox="0 0 24 24"><Path d={d} fill="none" stroke={shown === k ? c.on : c.dim} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></Svg><T v="s" color={shown === k ? c.on : c.dim} style={{ fontSize: 13, fontWeight: '600' }}>{n}</T></Pressable>)}
       </View>
     </View>
