@@ -1,15 +1,16 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState, type ReactNode } from 'react';
-import { Alert, Linking, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { portion, showKg, tooLight } from './body';
 import { Targets, targetsOf, WeightCard } from './BodyUI';
-import { DaySheet, NoteList } from './DayUI';
+import { DaySheet } from './DayUI';
 import { FaithRows } from './FaithUI';
 import { Guidelines, Week } from './GuideUI';
 import { Favorites, FoodSheet, MadeLine, PlateLine, type Look } from './FoodUI';
 import { Pick } from './Pick';
 import { add, ALLERGY, clock, dayDate, diff, doneCount, fmt, groceries, habitsOf, isFood, iso, level, mealsFor, mins, momentAt, PROT, remKinds, rules, SCHED, span, stage, STYLE, WHY, windowOf, type Meal, type Plan, type Reminders, type State } from './plan';
+import { Journal, Reflection } from './ReflectUI';
 import { BLUE, Btn, CORAL, Note, Ring, Row, st, T, useTheme } from './ui';
 
 type Set = (f: (s: State) => State) => void;
@@ -36,7 +37,7 @@ export function Today({ s, set, now, next, toRest }: { s: State; set: Set; now: 
   const label = { none: '', prep: -i === 1 ? 'day until day 1' : 'days until day 1', fast: 'until you eat', eat: 'left to eat', paused: tooLight(p.body, s.weights) ? 'Eat regular meals' : 'Fasting resumes tomorrow', done: `${p.days} days complete`, rest: `of ${p.days} days` }[m.phase];
   const week = Array.from({ length: 7 }, (_, k) => add(t, k - dayDate(t).getDay()));
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={{ backgroundColor: m.phase === 'eat' ? CORAL : BLUE, paddingTop: inset.top + 14, paddingBottom: 26, paddingHorizontal: 20 }}>
         {/* the same color above the page when it is pulled down */}
         <View style={{ position: 'absolute', left: 0, right: 0, top: -600, height: 600, backgroundColor: m.phase === 'eat' ? CORAL : BLUE }} />
@@ -57,7 +58,7 @@ export function Today({ s, set, now, next, toRest }: { s: State; set: Set; now: 
         <FaithRows s={s} set={set} now={now} />{sg === 'done' ? null : <Guidelines s={s} now={now} />}
         {food && p.body && sg !== 'done' && !tooLight(p.body, s.weights) ? <><H2>{sg === 'prep' ? 'Your daily targets' : "Today's targets"}</H2><Targets s={s} /></> : null}
         {food && sg === 'on' ? <><H2>{w.meals > 1 ? "Today's meals" : "Today's meal"}</H2>{mealsFor(s, t).map(x => <MealCard key={x.id} m={x} set={set} s={s} />)}</> : null}
-        <H2>Notes</H2><TextInput accessibilityLabel="Notes for today" multiline maxLength={2000} placeholder="How today went" placeholderTextColor={c.dim} value={log.note || ''} onChangeText={v => set(o => ({ ...o, log: { ...o.log, [t]: { ...o.log[t], note: v } } }))} style={{ backgroundColor: c.card, color: c.ink, borderRadius: 14, padding: 14, minHeight: 100, fontSize: 16, textAlignVertical: 'top' }} />
+        <H2>Reflection</H2><Reflection key={t} s={s} set={set} d={t} />
         <Btn quiet label="Look back at past days" onPress={() => look(add(t, -1))} style={{ marginTop: 12, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}
       </View>
     </ScrollView>
@@ -88,9 +89,9 @@ export function Progress({ s, set, now, onEdit }: { s: State; set: Set; now: Dat
       <H2>Calendar</H2>{Array.from({ length: cells.length / 7 }, (_, r) => <View key={r} style={{ flexDirection: 'row', gap: 7, marginBottom: 7 }}>{cells.slice(r * 7, r * 7 + 7).map((d, k) => { if (!d) return <View key={k} style={{ flex: 1 }} />; const on = past.includes(d), l = on ? level(s, d) : 0; return (
         <Pressable key={k} disabled={!on} accessibilityRole="button" accessibilityLabel={`${fmt(d, { month: 'long', day: 'numeric' })}, ${doneCount(s, d)} of ${H.length} habits`} onPress={() => choose(d)} style={{ flex: 1, aspectRatio: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.55, backgroundColor: [c.card, c.l1, c.l2, BLUE][l], borderWidth: d === pick ? 3 : 0, borderColor: c.ink }}><T v="b" color={l === 3 ? '#FFF' : l === 2 ? c.l2ink : c.ink}>{dayDate(d).getDate()}</T></Pressable>); })}</View>)}
       <T v="s" dim>Darker days have more habits ticked.</T>
-      {pick ? <><H2>{fmt(pick, { weekday: 'long', month: 'long', day: 'numeric' })}</H2>{H.map(h => <Row key={h.k} on={!!s.log[pick]?.h?.[h.k]} label={h.n} onPress={() => setTick(set, pick, h.k)} />)}{s.log[pick]?.note ? <Note>{s.log[pick].note!}</Note> : null}<Btn quiet label="Open this day" onPress={() => look(pick)} style={{ marginTop: 14, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}<NoteList s={s} now={now} set={set} />
+      {pick ? <><H2>{fmt(pick, { weekday: 'long', month: 'long', day: 'numeric' })}</H2>{H.map(h => <Row key={h.k} on={!!s.log[pick]?.h?.[h.k]} label={h.n} onPress={() => setTick(set, pick, h.k)} />)}<Btn quiet label="Open this day" onPress={() => look(pick)} style={{ marginTop: 14, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}<Journal s={s} now={now} set={set} />
         <H2>By habit</H2><T v="s" dim style={{ marginBottom: 12 }}>The dots are your last 7 days, ending today.</T>{H.map(h => { const k = past.filter(d => s.log[d]?.h?.[h.k]).length; return <View key={h.k} style={{ marginBottom: 14, gap: 5 }}><View style={st.between}><T v="b" style={{ flex: 1, fontWeight: '600' }}>{h.n}</T><Week s={s} now={now} k={h.k} /><T dim>{`${k}/${n}`}</T></View><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden' }}><View style={{ height: 12, width: `${(k / n) * 100}%`, backgroundColor: c.on }} /></View></View>; })}</>
-      : <><H2>Nothing to show yet</H2><T dim>Your calendar fills in from {fmt(p.start, { month: 'long', day: 'numeric' })}.</T><NoteList s={s} now={now} set={set} /></>}
+      : <><H2>Nothing to show yet</H2><T dim>Your calendar fills in from {fmt(p.start, { month: 'long', day: 'numeric' })}.</T><Journal s={s} now={now} set={set} /></>}
     </Page>
   );
 }
@@ -107,7 +108,7 @@ export function Summary({ p }: { p: Plan }) {
 const SOURCES: [string, string][] = [['FDA: how much caffeine is too much', 'https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much'], ['USDA: safe cooking temperatures', 'https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart'], ['Mifflin-St Jeor energy estimate (AJCN, 1990)', 'https://pubmed.ncbi.nlm.nih.gov/2305711/'], ['Protein and keeping muscle while losing weight', 'https://pubmed.ncbi.nlm.nih.gov/23446962/'], ['USDA food composition data', 'https://fdc.nal.usda.gov/'], ['NIH StatPearls: the ketogenic diet', 'https://www.ncbi.nlm.nih.gov/books/NBK499830/']];
 export function PlanTab({ s, set, now, alerts, onAlerts, onEdit, onWipe }: { s: State; set: Set; now: Date; alerts: boolean; onAlerts: (on: boolean) => void; onEdit: () => void; onWipe: () => void }) {
   const c = useTheme(), p = s.plan!, on = s.rem.on && alerts, rem = (x: Partial<Reminders>) => set(o => ({ ...o, rem: { ...o.rem, ...x } }));
-  const wipe = () => { if (Platform.OS === 'web') return onWipe(); Alert.alert('Erase everything?', "This deletes your plan, ticks, notes, weights, meal ratings, prayer list and reading from this iPhone. It can't be undone.", [{ text: 'Cancel', style: 'cancel' }, { text: 'Erase', style: 'destructive', onPress: onWipe }]); };
+  const wipe = () => { if (Platform.OS === 'web') return onWipe(); Alert.alert('Erase everything?', "This deletes your plan, ticks, journal, weights, meal ratings, prayer list and reading from this iPhone. It can't be undone.", [{ text: 'Cancel', style: 'cancel' }, { text: 'Erase', style: 'destructive', onPress: onWipe }]); };
   return (
     <Page title="Plan">
       <View style={{ height: 10 }} /><Summary p={p} />

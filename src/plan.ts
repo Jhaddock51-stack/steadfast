@@ -10,7 +10,7 @@ export type Plan = {
   why: Why | ''; flags: string[]; cleared: boolean; asked: boolean; days: number; start: string; sched: Sched | ''; open: string; style: Style | '';
   likes: string[]; avoid: string[]; caf: 'keep' | 'taper' | 'none' | ''; cut: string; habits: string[]; own: string[]; give: string[]; body?: Body | null;
 };
-export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string };
+export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number }; // note, pj, bj and feel: see reflect.ts
 export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string };
 export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, number>; shop: Record<string, boolean>; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders };
 

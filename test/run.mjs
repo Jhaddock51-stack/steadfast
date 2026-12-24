@@ -55,6 +55,15 @@ ok('reading log', () => {
   let p = Y.pickChapter({ b: 'JHN', c: 1, to: 1 }, 3); assert.equal(Y.refOf(p), 'John 1-3'); p = Y.pickChapter(p, 2); assert.equal(Y.refOf(p), 'John 2');
   let r = Y.logRead({}, '2027-01-04', { b: 'JHN', c: 20, to: 21 }, 1); assert.deepEqual(Y.nextUp({}), { b: 'JHN', c: 1, to: 1 }); assert.deepEqual(Y.nextUp(r), { b: 'ACT', c: 1, to: 1 }); r = Y.logRead(r, '2027-01-04', 'Group plan, day 4', 2); assert.deepEqual(Y.readOn(r, '2027-01-04').map(x => x.ref), ['John 20-21', 'Group plan, day 4']); assert.deepEqual(Y.nextUp(r), { b: 'ACT', c: 1, to: 1 }); r = Y.unread(r, '2027-01-04|John 20-21'); assert.equal(Y.readList(r).length, 1); assert.deepEqual(Y.logRead(r, '2027-01-04', '  '), r);
 });
+const Q = await import('data:text/javascript;base64,' + Buffer.from(code('reflect.ts')).toString('base64'));
+ok('reflection: tabs, prompts, recap and journal', () => {
+  const all = Q.kindsFor(true, true), names = l => l.map(x => x[1]).join(); assert.equal(names(all), 'Prayer,Bible,Day'); assert.equal(names(Q.kindsFor(false, false)), 'Day');
+  assert.equal(Q.firstOpen(undefined, all), 'pj'); assert.equal(Q.firstOpen({ pj: 'x', bj: ' ' }, all), 'bj'); assert.equal(Q.firstOpen({ pj: 'x', bj: 'x', note: 'x' }, all), 'note');
+  for (let n = -14; n < 45; n++) for (const [k] of all) for (const r of ['', 'John 3']) assert.match(Q.promptFor(k, n, r), /^[A-Z].*\?$/); assert.match(Q.promptFor('bj', 0, 'John 3'), /John 3/); assert.notEqual(Q.promptFor('note', 1, ''), Q.promptFor('note', 2, ''));
+  assert.equal(Q.recap({ done: 4, of: 5, read: 'John 3', prayed: 2, made: ['Taco bowl'] }), '4 of 5 goals, read John 3, prayed for 2, made Taco bowl'); assert.equal(Q.recap({ done: 0, of: 3, read: '', prayed: 0, made: [] }), '0 of 3 goals');
+  const log = { '2027-01-04': { note: 'old note', pj: 'p' }, '2027-01-05': { bj: ' b ', feel: 3 }, '2027-01-06': { h: { pray: true } }, '2027-01-09': { note: 'later' } };
+  assert.deepEqual(Q.entries(log, '2027-01-06').map(e => e.d.slice(8) + e.k + e.text), ['05bjb', '04pjp', '04noteold note']); assert.equal(Q.entries(log, '2027-01-06', 'note').length, 1);
+});
 const C = await import('data:text/javascript;base64,' + Buffer.from(code('made.ts')).toString('base64'));
 ok('meals made and their ratings', () => {
   let m = {}; const k = (d, n) => C.madeKey(d, n), chicken = 'Chicken, rice and beans';
