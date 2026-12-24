@@ -7,7 +7,7 @@ import { Targets, targetsOf, WeightCard } from './BodyUI';
 import { DaySheet } from './DayUI';
 import { FaithLine, faithLines } from './FaithUI';
 import { Guidelines, Week } from './GuideUI';
-import { Favorites, FoodSheet, MadeLine, PlateLine, type Look } from './FoodUI';
+import { Favorites, FoodSheet, MadeLine, MealsProgress, PlateLine, type Look } from './FoodUI';
 import { Pick } from './Pick';
 import { add, ALLERGY, clock, dayDate, diff, doneCount, eats, everyday, fmt, groceries, habitsOf, isFood, iso, level, mealsFor, mins, momentAt, progressDays, PROT, remKinds, rules, SCHED, span, stage, streak, STYLE, toEveryday, WHY, windowOf, type Meal, type Plan, type Reminders, type State } from './plan';
 import { Journal, Reflection } from './ReflectUI';
@@ -78,8 +78,8 @@ export function Meals({ s, set, now }: { s: State; set: Set; now: Date }) {
 }
 
 export function Progress({ s, set, now, onEdit }: { s: State; set: Set; now: Date; onEdit: () => void }) {
-  const c = useTheme(), p = s.plan!, daily = everyday(p), t = iso(now), { all: ds, past } = progressDays(s, t), n = past.length, H = habitsOf(p), [chosen, choose] = useState(''), [back, look] = useState<string | null>(null);
-  const pick = past.includes(chosen) ? chosen : past.at(-1), cells: (string | null)[] = [...Array(dayDate(ds[0]).getDay()).fill(null), ...ds];
+  const c = useTheme(), p = s.plan!, daily = everyday(p), t = iso(now), { all: ds, past } = progressDays(s, t), n = past.length, H = habitsOf(p), [back, look] = useState<string | null>(null);
+  const cells: (string | null)[] = [...Array(dayDate(ds[0]).getDay()).fill(null), ...ds];
   while (cells.length % 7) cells.push(null);
   const stats: [number, string][] = [daily ? [streak(s, t), 'day streak'] : [n, `of ${p.days} days`], [past.filter(d => level(s, d) === 3).length, 'full days'], [past.reduce((a, d) => a + doneCount(s, d), 0), 'habits ticked']];
   return (
@@ -87,11 +87,11 @@ export function Progress({ s, set, now, onEdit }: { s: State; set: Set; now: Dat
       <View style={{ flexDirection: 'row', marginTop: 18 }}>{stats.map(([a, b]) => <View key={b} style={{ flex: 1 }}><T style={{ fontSize: 40, lineHeight: 46, fontWeight: '800' }}>{a}</T><T v="s" dim>{b}</T></View>)}</View>
       {eats(p) ? <WeightCard s={s} set={set} now={now} onEdit={onEdit} /> : null}
       <H2>{daily ? 'Last five weeks' : 'Calendar'}</H2>{Array.from({ length: cells.length / 7 }, (_, r) => <View key={r} style={{ flexDirection: 'row', gap: 7, marginBottom: 7 }}>{cells.slice(r * 7, r * 7 + 7).map((d, k) => { if (!d) return <View key={k} style={{ flex: 1 }} />; const on = past.includes(d), l = on ? level(s, d) : 0; return (
-        <Pressable key={k} disabled={!on} accessibilityRole="button" accessibilityLabel={`${fmt(d, { month: 'long', day: 'numeric' })}, ${doneCount(s, d)} of ${H.length} habits`} onPress={() => choose(d)} style={{ flex: 1, aspectRatio: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.55, backgroundColor: [c.card, c.l1, c.l2, BLUE][l], borderWidth: d === pick ? 3 : 0, borderColor: c.ink }}><T v="b" color={l === 3 ? '#FFF' : l === 2 ? c.l2ink : c.ink}>{dayDate(d).getDate()}</T></Pressable>); })}</View>)}
-      <T v="s" dim>Darker days have more habits ticked.</T>
-      {pick ? <><H2>{fmt(pick, { weekday: 'long', month: 'long', day: 'numeric' })}</H2>{H.map(h => <Row key={h.k} on={!!s.log[pick]?.h?.[h.k]} label={h.n} onPress={() => setTick(set, pick, h.k)} />)}<Btn quiet label="Open this day" onPress={() => look(pick)} style={{ marginTop: 14, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}<Journal s={s} now={now} set={set} />
-        <H2>By habit</H2><T v="s" dim style={{ marginBottom: 12 }}>The dots are your last 7 days, ending today.</T>{H.map(h => { const k = past.filter(d => s.log[d]?.h?.[h.k]).length; return <View key={h.k} style={{ marginBottom: 14, gap: 5 }}><View style={st.between}><T v="b" style={{ flex: 1, fontWeight: '600' }}>{h.n}</T><Week s={s} now={now} k={h.k} /><T dim>{`${k}/${n}`}</T></View><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden' }}><View style={{ height: 12, width: `${(k / n) * 100}%`, backgroundColor: c.on }} /></View></View>; })}</>
-      : <><H2>Nothing to show yet</H2><T dim>Your calendar fills in from {fmt(p.start, { month: 'long', day: 'numeric' })}.</T><Journal s={s} now={now} set={set} /></>}
+        <Pressable key={k} disabled={!on} accessibilityRole="button" accessibilityLabel={`${fmt(d, { month: 'long', day: 'numeric' })}, ${doneCount(s, d)} of ${H.length} habits`} onPress={() => look(d)} style={{ flex: 1, aspectRatio: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.55, backgroundColor: [c.card, c.l1, c.l2, BLUE][l], borderWidth: d === t ? 3 : 0, borderColor: c.ink }}><T v="b" color={l === 3 ? '#FFF' : l === 2 ? c.l2ink : c.ink}>{dayDate(d).getDate()}</T></Pressable>); })}</View>)}
+      <T v="s" dim>The bluer the day, the more goals you ticked. Tap a day to open it.</T>
+      {eats(p) ? <MealsProgress s={s} set={set} now={now} /> : null}<Journal s={s} now={now} set={set} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}
+      {n ? <><H2>By habit</H2><T v="s" dim style={{ marginBottom: 12 }}>The dots are your last 7 days, ending today.</T>{H.map(h => { const k = past.filter(d => s.log[d]?.h?.[h.k]).length; return <View key={h.k} style={{ marginBottom: 14, gap: 5 }}><View style={st.between}><T v="b" style={{ flex: 1, fontWeight: '600' }}>{h.n}</T><Week s={s} now={now} k={h.k} /><T dim>{`${k}/${n}`}</T></View><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden' }}><View style={{ height: 12, width: `${(k / n) * 100}%`, backgroundColor: c.on }} /></View></View>; })}</>
+      : <><H2>Nothing to show yet</H2><T dim>Your calendar fills in from {fmt(p.start, { month: 'long', day: 'numeric' })}.</T></>}
     </Page>
   );
 }
