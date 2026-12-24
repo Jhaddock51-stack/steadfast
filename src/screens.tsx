@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { portion, showKg, tooLight } from './body';
 import { Targets, targetsOf, WeightCard } from './BodyUI';
 import { DaySheet } from './DayUI';
-import { FaithRows } from './FaithUI';
+import { FaithLine, faithLines } from './FaithUI';
 import { Guidelines, Week } from './GuideUI';
 import { Favorites, FoodSheet, MadeLine, PlateLine, type Look } from './FoodUI';
 import { Pick } from './Pick';
@@ -32,7 +32,7 @@ function MealCard({ m, head, set, s }: { m: Meal & { id: string }; head?: string
 }
 
 export function Today({ s, set, now, next, toRest, plan }: { s: State; set: Set; now: Date; next: () => void; toRest: () => void; plan: () => void }) {
-  const [back, look] = useState<string | null>(null), c = useTheme(), inset = useSafeAreaInsets(), p = s.plan!, t = iso(now), sg = stage(p, t), i = diff(p.start, t), m = momentAt(s, now), daily = everyday(p), food = isFood(p), w = windowOf(p), log = s.log[t] || {};
+  const [back, look] = useState<string | null>(null), c = useTheme(), inset = useSafeAreaInsets(), p = s.plan!, t = iso(now), sg = stage(p, t), i = diff(p.start, t), m = momentAt(s, now), daily = everyday(p), food = isFood(p), w = windowOf(p), log = s.log[t] || {}, more = faithLines(s).filter(k => !p.habits.includes(k));
   const big = m.end ? span(m.end - now.getTime()) : m.phase === 'prep' ? String(-i) : m.phase === 'done' ? 'Done' : daily ? m.big : m.phase === 'rest' ? String(i + 1) : m.big;
   const label = { none: '', prep: -i === 1 ? 'day until day 1' : 'days until day 1', fast: 'until you eat', eat: 'left to eat', paused: tooLight(p.body, s.weights) ? 'Eat regular meals' : 'Fasting resumes tomorrow', done: `${p.days} days complete`, rest: `of ${p.days} days` }[m.phase];
   const week = Array.from({ length: 7 }, (_, k) => add(t, k - dayDate(t).getDay())), run = daily ? streak(s, t) : 0, week7 = daily ? Array.from({ length: 7 }, (_, k) => doneCount(s, add(t, -k))).reduce((a, b) => a + b, 0) : 0;
@@ -52,10 +52,10 @@ export function Today({ s, set, now, next, toRest, plan }: { s: State; set: Set;
           <T>{food && p.sched === 'omad' ? 'A good next step is two meals a day, which makes it easier to eat enough. If you plan to stay on this way of eating, ask your doctor about routine blood work, including cholesterol.' : 'Keep the habits that helped, or plan another fast.'}</T>
           {food ? <T style={{ marginTop: 10 }}>Bring back other foods gradually over a few days.</T> : null}<Btn label="Keep my habits going" onPress={() => set(o => ({ ...o, plan: toEveryday(o.plan!, t) }))} style={{ marginTop: 16 }} /><Btn quiet label="Plan another fast" onPress={next} style={{ marginTop: 10 }} /></>
         : <>{food && tooLight(p.body, s.weights) ? <Note><T v="b">Your fast is on hold.</T><T style={{ fontSize: 15 }}>Your weight is below the healthy range for your height. Eat regular meals and talk with a doctor. You can keep going with a fast that isn't about food.</T><Btn label="Switch to a non-food fast" onPress={toRest} style={{ marginTop: 8 }} /></Note> : null}<H2>Today</H2>
-          {habitsOf(p).filter(h => sg === 'on' || h.k !== 'give').map(h => <Row key={h.k} on={!!log.h?.[h.k]} label={h.n} onPress={() => setTick(set, t, h.k)} />)}
+          {habitsOf(p).filter(h => sg === 'on' || h.k !== 'give').map(h => h.k === 'pray' || h.k === 'read' ? <FaithLine key={h.k} k={h.k} s={s} set={set} now={now} /> : <Row key={h.k} on={!!log.h?.[h.k]} label={h.n} onPress={() => setTick(set, t, h.k)} />)}{more.map(k => <FaithLine key={k} k={k} s={s} set={set} now={now} />)}
           {food && sg === 'on' && m.phase !== 'done' ? <Btn quiet label={log.stop ? "Resume today's fast" : 'I need to eat now'} style={{ marginTop: 16, alignSelf: 'flex-start' }} onPress={() => set(o => ({ ...o, log: { ...o.log, [t]: { ...o.log[t], stop: !o.log[t]?.stop } } }))} /> : null}
           {log.stop ? <Note><T v="b">Go ahead and eat.</T><T style={{ fontSize: 15 }}>Listening to your body is part of doing this well, and the plan carries on tomorrow. If you feel faint, sit down and don't drive. Get medical care if you fainted, feel confused, have chest pain or a racing heartbeat, or keep vomiting.</T></Note> : null}</>}
-        <FaithRows s={s} set={set} now={now} />{sg === 'done' ? null : <Guidelines s={s} now={now} />}{daily ? <Btn quiet label="Plan a fast" onPress={plan} style={{ marginTop: 20, alignSelf: 'flex-start' }} /> : null}
+        {sg === 'done' ? <View style={{ marginTop: 14 }}>{faithLines(s).map(k => <FaithLine key={k} k={k} s={s} set={set} now={now} />)}</View> : null}{sg === 'done' ? null : <Guidelines s={s} now={now} />}{daily ? <Btn quiet label="Plan a fast" onPress={plan} style={{ marginTop: 20, alignSelf: 'flex-start' }} /> : null}
         {food && p.body && sg !== 'done' && !tooLight(p.body, s.weights) ? <><H2>{sg === 'prep' ? 'Your daily targets' : "Today's targets"}</H2><Targets s={s} /></> : null}
         {food && sg === 'on' ? <><H2>{w.meals > 1 ? "Today's meals" : "Today's meal"}</H2>{mealsFor(s, t).map(x => <MealCard key={x.id} m={x} set={set} s={s} />)}</> : null}
         <H2>Reflection</H2><Reflection key={t} s={s} set={set} d={t} />

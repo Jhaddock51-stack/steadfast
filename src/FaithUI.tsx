@@ -1,10 +1,11 @@
-// The prayer list and the reading log: two lines on Today, each opening its own sheet.
+// The prayer list and the reading log. They live in the "Pray" and "Read" lines of the checklist, with a full sheet behind each.
 import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { dayTitle } from './DayUI';
 import { answered, book, BOOKS, change, chaptersRead, lastPrayed, linkOf, logRead, newPrayer, nextUp, often, passageCount, pickChapter, prayedOn, prayFor, praying, readCounts, readList, readOn, refOf, unread, VERSIONS, type Passage } from './faith';
 import { tap } from './phone';
-import { iso, type State } from './plan';
+import { HABITS, iso, type State } from './plan';
 import { BLUE, Btn, Chip, Note, st, T, Tick, useTheme } from './ui';
 
 type Set = (f: (s: State) => State) => void;
@@ -61,14 +62,27 @@ function ReadSheet({ s, set, t, close }: { s: State; set: Set; t: string; close:
   </Sheet>;
 }
 
-export function FaithRows({ s, set, now }: { s: State; set: Set; now: Date }) {
-  const c = useTheme(), [open, see] = useState(''), p = s.plan!, t = iso(now), faith = p.why !== 'health', all = praying(s.prayers, t), n = all.filter(x => x.on.includes(t)).length, today = readOn(s.reads, t).map(x => x.ref).join(', ');
-  const line = (k: string, title: string, sub: string) => <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={() => { tap(); see(k); }} style={[st.between, { minHeight: 62, borderBottomWidth: 1, borderColor: c.line }]}><View style={{ flex: 1 }}><T v="b">{title}</T><T v="s" dim numberOfLines={1}>{sub}</T></View><T v="h2" color={c.on}>›</T></Pressable>;
-  const pray = faith || p.habits.includes('pray'), read = faith || p.habits.includes('read'); if (!pray && !read) return null;
-  return <View style={{ marginTop: 14 }}>{read ? <Finished s={s} set={set} /> : null}
-    {pray ? line('pray', 'Prayer list', all.length ? `Prayed for ${n} of ${all.length} today` : 'Add the people and needs you want to pray for') : null}
-    {read ? line('read', 'Bible reading', today ? 'Read today: ' + today : `Next: ${refOf(nextUp(s.reads))}`) : null}
-    {open === 'pray' ? <PrayerSheet s={s} set={set} t={t} close={() => see('')} /> : open === 'read' ? <ReadSheet s={s} set={set} t={t} close={() => see('')} /> : null}</View>;
+// Which of the two lines this person gets: their goals, and both for anyone here for prayer and faith
+export const faithLines = (s: State): ('pray' | 'read')[] => (['pray', 'read'] as const).filter(k => s.plan!.why !== 'health' || s.plan!.habits.includes(k));
+// "Pray" and "Read" in the checklist. The circle ticks the goal, the line opens its tools in place. With no such goal yet, the circle adds it.
+export function FaithLine({ k, s, set, now }: { k: 'pray' | 'read'; s: State; set: Set; now: Date }) {
+  const c = useTheme(), t = iso(now), [wide, widen] = useState(false), [sheet, see] = useState(false), pray = k === 'pray', goal = s.plan!.habits.includes(k), on = !!s.log[t]?.h?.[k], r = s.reading, p = nextUp(s.reads);
+  const all = praying(s.prayers, t), n = all.filter(x => x.on.includes(t)).length, today = readOn(s.reads, t).map(x => x.ref).join(', '), name = pray ? 'Pray' : goal ? HABITS.read : 'Bible reading';
+  const sub = pray ? all.length ? n === all.length ? `Prayed for all ${n}` : `Prayed for ${n} of ${all.length}` : 'Start your prayer list' : r ? `Finished ${refOf(r)}?` : today ? 'Read ' + today : 'Next: ' + refOf(p), open = wide || (!pray && !!r);
+  const circle = () => { tap(); set(o => goal ? { ...o, log: { ...o.log, [t]: { ...o.log[t], h: { ...o.log[t]?.h, [k]: !on } } } } : { ...o, plan: { ...o.plan!, habits: [...o.plan!.habits, k] } }); };
+  const log = () => set(o => ({ ...tick(o, t, 'read'), reads: logRead(o.reads, t, nextUp(o.reads)), reading: null }));
+  return <View style={{ borderBottomWidth: 1, borderColor: c.line }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Pressable accessibilityRole={goal ? 'checkbox' : 'button'} accessibilityLabel={goal ? name : `Make ${pray ? 'prayer' : 'reading'} a daily goal`} accessibilityState={goal ? { checked: on } : undefined} onPress={circle} style={{ minHeight: 60, paddingRight: 14, justifyContent: 'center' }}>{goal ? <Tick on={on} /> : <View style={{ width: 26, height: 26, margin: 1, borderRadius: 13, borderWidth: 2, borderStyle: 'dashed', borderColor: c.dim, alignItems: 'center', justifyContent: 'center' }}><T v="b" dim style={{ fontSize: 17, lineHeight: 20 }}>+</T></View>}</Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${name}. ${sub}`} accessibilityState={{ expanded: open }} onPress={() => { tap(); widen(!wide); }} style={{ flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10 }}><View style={{ flex: 1 }}><T v="b" dim={on} style={{ fontWeight: '600' }}>{name}</T><T v="s" color={r && !pray ? c.on : c.dim} numberOfLines={1}>{sub}</T></View>
+        <Svg width={22} height={22} viewBox="0 0 24 24" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Path d="M6 9l6 6 6-6" fill="none" stroke={c.on} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" /></Svg></Pressable></View>
+    {open ? <View style={{ paddingLeft: 42, paddingBottom: 14, gap: 10 }}>{pray ? <>
+      {all.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{all.slice(0, 8).map(x => { const yes = x.on.includes(t); return <Pressable key={x.id} accessibilityRole="checkbox" accessibilityLabel={'Prayed for ' + x.n} accessibilityState={{ checked: yes }} onPress={() => { tap(); set(o => { const y = { ...o, prayers: prayFor(o.prayers, x.id, t) }; return yes ? y : tick(y, t, 'pray'); }); }} style={[st.chip, { maxWidth: '100%', backgroundColor: yes ? c.done : c.card }]}><T numberOfLines={1} style={{ fontWeight: '600' }} color={yes ? c.doneInk : c.ink}>{(yes ? '✓ ' : '') + x.n}</T></Pressable>; })}</View> : null}
+      <Entry label="Who or what to pray for" hint="Add a person or a need" add="Add" onAdd={v => set(o => ({ ...o, prayers: newPrayer(o.prayers, v, t) }))} />
+      {all.length || answered(s.prayers).length ? <Quiet label={all.length > 8 ? `See all ${all.length}, edit or mark answered` : 'Edit or mark answered'} onPress={() => see(true)} /> : null}</>
+      : r ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}><Btn label="Yes, log it" onPress={() => set(o => o.reading ? { ...tick(o, o.reading.d, 'read'), reads: logRead(o.reads, o.reading.d, o.reading), reading: null } : o)} /><Btn quiet label="Not yet" onPress={() => set(o => ({ ...o, reading: null }))} /></View></>
+      : <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}><Btn label={`Open ${refOf(p)}`} onPress={() => { set(o => ({ ...o, reading: { ...p, d: t } })); Linking.openURL(linkOf(p, s.bible)).catch(() => {}); }} /><Btn quiet label="I read this" onPress={log} /></View><Quiet label="Choose another passage" onPress={() => see(true)} /></>}</View> : null}
+    {sheet ? pray ? <PrayerSheet s={s} set={set} t={t} close={() => see(false)} /> : <ReadSheet s={s} set={set} t={t} close={() => see(false)} /> : null}</View>;
 }
 // What a past day held
 export function FaithDay({ s, d }: { s: State; d: string }) {
