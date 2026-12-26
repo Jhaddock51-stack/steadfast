@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const code = f => ts.transpileModule(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), { compilerOptions: { module: 'ESNext', target: 'ES2022' } }).outputText;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'steadfast-')), use = f => import(pathToFileURL(path.join(dir, f + '.mjs')).href);
-for (const f of ['body', 'colors', 'faith', 'food', 'journey', 'library', 'made', 'plan', 'recipes', 'reflect', 'rename']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
+for (const f of ['body', 'colors', 'faith', 'food', 'journey', 'library', 'made', 'plan', 'recipes', 'reflect', 'rename', 'sides']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
 const P = { ...await use('body'), ...await use('plan') }, R = await use('recipes');
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok  ' + name); };
 const plan = (x = {}) => ({ ...P.newPlan(new Date(2026, 11, 22)), why: 'both', flags: ['none'], start: '2027-01-04', sched: 'omad', open: '17:30', style: 'keto', likes: ['beef', 'pork', 'poultry', 'fish', 'shell'], caf: 'keep', habits: ['pray', 'water', 'read', 'walk', 'journal'], ...x });
@@ -109,6 +109,25 @@ ok('a changed recipe is called what it is, and stays safe to cook', () => {
   assert.equal(r.n, o.n); assert.equal(RR.nameOf(r), 'Chicken coconut curry'); assert.ok(r.steps[0].includes('cubed chicken') && r.steps.at(-1).includes('165°F')); assert.equal(RR.called(old, o.n), 'Chicken coconut curry'); assert.equal(RR.called({}, 'Gone'), 'Gone');
   const mine = RR.save(old, { ...r, title: 'Friday curry', named: true }, '2026-12-26'); assert.equal(RR.called(mine, o.n), 'Friday curry'); assert.equal(RR.called(RR.save(mine, { ...r, title: undefined, named: false }, '2026-12-26'), o.n), 'Chicken coconut curry'); assert.equal(RR.called(RR.remove(mine, o.n), o.n), o.n);
   const s = state({}, { recipes: mine, swap: { '2027-01-05.0': o.n } }); assert.equal(P.momentAt(s, new Date(2027, 0, 5, 9)).meal, 'Friday curry'); assert.equal(J.readBackup(J.backupText(s, '2027-01-05')).data.recipes[o.n].title, 'Friday curry');
+});
+const SD = await use('sides');
+ok('sides bring a plate up to enough, inside the plan', () => {
+  for (const [o, carbs] of [[{}, 30], [{ avoid: ['d', 'n', 'e'] }, 30], [{ style: 'any', sched: 'two', open: '12:00', likes: ['beef', 'poultry', 'fish', 'beans'] }, 0], [{ style: 'plant', likes: ['beans', 'tofu'], cook: 0 }, 0], [{ style: 'med', cook: 0, likes: ['poultry', 'fish', 'beans', 'eggs'] }, 0]]) {
+    let s = state({ style: 'keto', cook: 0, body: { unit: 'us', cm: 177.8, age: 31, sex: 'm', act: 'mid', goal: 'lose', kg: 90.7 }, ...o }); const from = s.plan.start, week = P.weekOf(s, from), t = P.target(s), day = w => RR.weekCheck(w.map(m => ({ r: m.r, servings: m.mine, sides: m.sides })), 7, t, s.plan.style, s.plan.avoid).rows.find(x => x.label === 'Calories'), n = x => +x.value.replace(/,/g, '');
+    const before = n(day(week)); s = { ...s, sides: P.roundWeek(s, week) }; const after = P.weekOf(s, from);
+    assert.ok(n(day(after)) > before, JSON.stringify(o)); assert.ok(n(day(after)) <= t.kcal * 1.15 || before > t.kcal);
+    for (const [k, m] of after.entries()) {
+      const all = F.amounts([...RR.gramsOf(m.r.items, m.mine), ...m.sides]), own = F.amounts(RR.gramsOf(m.r.items, m.mine)); if (carbs) assert.ok(F.netCarbs(all) <= Math.max(carbs, F.netCarbs(own)) + 0.01, m.r.n);
+      if (!P.isShort({ ...s, sides: {} }, week[k])) assert.equal(m.sides.length, 0); // enough already: nothing is added
+      for (const x of m.sides) { assert.ok(![...(F.META[x.name][1] || '')].some(a => s.plan.avoid.includes(a)), x.name); assert.ok(!/undefined|NaN/.test(SD.sideText(x))); }
+    }
+    assert.deepEqual(P.roundWeek(s, after), s.sides); // a second tap changes nothing
+    const buy = w => RR.shopping(w.map(m => ({ r: m.r, servings: m.servings, sides: m.sides }))).buy.map(x => x.name), names = after.flatMap(m => m.sides.map(x => x.name)); for (const x of names) assert.ok(buy(after).includes(x));
+  }
+  const e = { style: 'keto', avoid: [], aim: 2000 }; let x = SD.change(undefined, 'Almonds', 1); assert.deepEqual(x, { Almonds: 1 }); for (let k = 0; k < 9; k++) x = SD.change(x, 'Almonds', 1); assert.equal(x.Almonds, SD.MOST); assert.equal(SD.sideText(SD.onPlate({ Almonds: 1 }, e)[0]), '1 oz almonds'); assert.equal(SD.sideText(SD.onPlate({ Eggs: 1 }, e)[0]), '2 large eggs'); assert.deepEqual(SD.change({ Almonds: 1 }, 'Almonds', -1), {});
+  assert.deepEqual(SD.onPlate({ Almonds: 1, Nope: 4, 'Brown rice': 1 }, { style: 'keto', avoid: ['n'] }), []); // left out since, unknown, or not in the plan
+  const light = state({ body: null }); assert.ok(!P.weekOf(light, light.plan.start).some(m => P.isShort(light, m))); // no target, no nudge
+  const s = state({}, { sides: { '2027-01-05.0': { Almonds: 2 }, bad: { x: 1 }, '2027-01-06.0': { Almonds: 'x' } } }); assert.deepEqual(J.readBackup(J.backupText(s, '2027-01-05')).data.sides, { '2027-01-05.0': { Almonds: 2 } });
 });
 const CO = await use('colors');
 ok('every color set can be read, in light and dark', () => {

@@ -112,9 +112,9 @@ export function amount(name: string, units: number, si = false): string {
 }
 export type Buy = { name: string; aisle: string; text: string };
 export const AISLES: [string, string][] = [['P', 'Produce'], ['M', 'Meat and fish'], ['D', 'Dairy and eggs'], ['F', 'Frozen'], ['B', 'Bread, rice and pasta'], ['C', 'Pantry']];
-export function shopping(list: { r: Recipe; servings: number }[], si = false): { buy: Buy[]; pantry: string[] } {
+export function shopping(list: { r: Recipe; servings: number; sides?: Item[] }[], si = false): { buy: Buy[]; pantry: string[] } {
   const sum: Record<string, number> = {}, extra = new Set<string>();
-  for (const { r, servings } of list) { r.items.forEach(([n, u]) => sum[n] = (sum[n] || 0) + u * servings); r.pantry.split(/, | or /).map(x => x.trim().toLowerCase()).filter(Boolean).forEach(x => extra.add(x)); }
+  for (const { r, servings, sides } of list) { sides?.forEach(x => sum[x.name] = (sum[x.name] || 0) + x.g / FOODS[x.name][4]); r.items.forEach(([n, u]) => sum[n] = (sum[n] || 0) + u * servings); r.pantry.split(/, | or /).map(x => x.trim().toLowerCase()).filter(Boolean).forEach(x => extra.add(x)); }
   const text = (name: string, u: number) => {
     const [, , a, b, g] = FOODS[name], [how, per, one, more] = meta(name, 4).split(':'), w = u * g;
     if (how === 'raw' || how === 'lb') { const r = how === 'raw' ? w / +per : w; return si ? `${up(r, 50)} g` : `${frac(up(r / 453.6, 0.25))} lb`; }
@@ -125,8 +125,8 @@ export function shopping(list: { r: Recipe; servings: number }[], si = false): {
   return { buy: Object.entries(sum).map(([name, u]) => ({ name, aisle: meta(name, 0), text: text(name, u) })).sort((a, b) => a.name.localeCompare(b.name)), pantry: [...extra].sort() };
 }
 // The day's average over the planned meals, against the person's targets. Only what these meals bring.
-export function weekCheck(list: { r: Recipe; servings: number }[], days: number, t: { protein: number; kcal: number } | null, style: string, avoid: string[]): { rows: Check[]; low: string[]; add: Item[] } {
-  const items = list.flatMap(x => gramsOf(x.r.items, x.servings / days)), a = amounts(items), v = (k: string) => a[NUTS.findIndex(n => n[0] === k)].v, net = netCarbs(a), veg = vegCups(items), g = (x: number) => Math.round(x) + ' g';
+export function weekCheck(list: { r: Recipe; servings: number; sides?: Item[] }[], days: number, t: { protein: number; kcal: number } | null, style: string, avoid: string[]): { rows: Check[]; low: string[]; add: Item[] } {
+  const items = list.flatMap(x => [...gramsOf(x.r.items, x.servings / days), ...(x.sides || []).map(y => ({ ...y, g: y.g / days }))]), a = amounts(items), v = (k: string) => a[NUTS.findIndex(n => n[0] === k)].v, net = netCarbs(a), veg = vegCups(items), g = (x: number) => Math.round(x) + ' g';
   const rows: Check[] = [...(t?.protein ? [{ label: 'Protein', value: g(v('protein')), ok: v('protein') >= t.protein * 0.8, say: `Aim ${t.protein} g` }] : []), ...(t ? [{ label: 'Calories', value: (Math.round(v('kcal') / 10) * 10).toLocaleString(), ok: v('kcal') >= t.kcal * 0.8, say: `Aim ${t.kcal.toLocaleString()}` }] : []),
     ...(style === 'keto' ? [{ label: 'Net carbs', value: g(net), ok: net <= 30, say: 'Aim 20 to 30 g' }] : []), { label: 'Vegetables', value: cups(veg), ok: veg >= 2.45, say: 'Aim 2½ cups' }, { label: 'Fiber', value: g(v('fiber')), ok: v('fiber') >= 25, say: 'Aim 28 g' }, { label: 'Sodium', value: Math.round(v('na')).toLocaleString() + ' mg', ok: v('na') <= 2300, say: 'Limit 2,300 mg' }];
   const short = NUTS.map((n, k) => ({ n, k, p: a[k].v / (n[3] || 1) })).filter(x => (x.n[4] !== 'macro' || x.n[0] === 'fiber') && x.n[0] !== 'na' && x.p < 0.6).sort((p, q) => p.p - q.p);
