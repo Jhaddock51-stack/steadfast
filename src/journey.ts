@@ -1,4 +1,5 @@
 // The fast as a whole: a passage for each day, when someone really ate, the look back, and the backup file. No UI. The web version embeds this same file.
+import { lookOf } from './colors';
 import { answered, BOOKS, book, linkOf, prayedOn, type Prayers, type Reads } from './faith';
 import { average, cooked, type Made } from './made';
 import { entries, KINDS, type Kind, type Written } from './reflect';
@@ -89,7 +90,7 @@ const many = (n: number, a: string, b = a + 's') => `${n} ${n === 1 ? a : b}`;
 export const lookRows = (l: LookBack, weight = ''): [string, string][] => ([['Days you showed up', `${l.shown} of ${l.days}`], l.best ? ['Steadiest goal', `${l.best.n}, ${many(l.best.c, 'day')}`] : null, l.people ? ['On your prayer list', `Prayed for ${l.people}`] : null, l.answered.length ? ['Prayers answered', String(l.answered.length)] : null, l.chapters ? ['Bible reading', many(l.chapters, 'chapter')] : null, l.meals ? ['Meals made', l.meals + (l.stars ? `, rated ${l.stars}` : '')] : null, weight ? ['Weight', weight] : null] as ([string, string] | null)[]).filter(r => !!r);
 
 /* ---- the backup file ---- */
-const KEYS = ['plan', 'log', 'swap', 'serves', 'recipes', 'shop', 'added', 'weights', 'made', 'prayers', 'reads', 'reading', 'bible', 'rem'] as const;
+const KEYS = ['plan', 'log', 'swap', 'serves', 'recipes', 'shop', 'added', 'weights', 'made', 'prayers', 'reads', 'reading', 'bible', 'rem', 'look'] as const;
 type Obj = Record<string, unknown>;
 const obj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x), DAY = /^\d{4}-\d\d-\d\d$/, TIME = /^\d\d:\d\d$/, strings = (x: unknown) => Array.isArray(x) && x.every(y => typeof y === 'string');
 export const backupText = (s: object, today: string) => JSON.stringify({ app: 'steadfast', v: 1, saved: today, data: Object.fromEntries(KEYS.map(k => [k, (s as Obj)[k]]).filter(([, v]) => v !== undefined)) });
@@ -107,6 +108,6 @@ export function readBackup(text: string): { saved: string; data: Obj } | null {
   keep('weights', DAY, v => obj(v) && typeof v.k === 'number' && typeof v.t === 'number'); keep('made', /^\d{4}-\d\d-\d\d\|./, v => obj(v) && typeof v.r === 'number'); keep('prayers', /^\w+$/, v => obj(v) && typeof v.n === 'string' && strings(v.on) && DAY.test(String(v.d)));
   keep('reads', /^\d{4}-\d\d-\d\d\|/, v => obj(v) && typeof v.ref === 'string' && DAY.test(String(v.d)) && (v.p === undefined || (obj(v.p) && BOOKS.some(b => b[0] === (v.p as Obj).b) && typeof (v.p as Obj).c === 'number' && typeof (v.p as Obj).to === 'number')));
   keep('recipes', /^[^|]+$/, v => obj(v) && Array.isArray(v.items) && v.items.every(i => Array.isArray(i) && typeof i[0] === 'string' && typeof i[1] === 'number') && strings(v.steps) && typeof v.pantry === 'string' && typeof v.a === 'number' && typeof v.total === 'number' && typeof v.t === 'number');
-  if (strings(d.added)) out.added = d.added; if (/^\d+$/.test(String(d.bible))) out.bible = String(d.bible); if (obj(d.rem)) out.rem = d.rem; out.reading = null;
+  if (strings(d.added)) out.added = d.added; if (/^\d+$/.test(String(d.bible))) out.bible = String(d.bible); if (obj(d.rem)) out.rem = d.rem; if (obj(d.look)) out.look = lookOf(d.look); out.reading = null;
   return { saved: DAY.test(String(x.saved).slice(0, 10)) ? String(x.saved).slice(0, 10) : '', data: out };
 }

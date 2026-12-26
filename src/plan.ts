@@ -2,6 +2,7 @@
 
 import { currentKg, targets, tooLight, type Body, type Weights } from './body';
 import type { Prayers, Reading, Reads } from './faith';
+import { LOOK, paint, type Look } from './colors';
 import { eatSpan, passageFor } from './journey';
 import type { Made } from './made';
 import { blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
@@ -17,9 +18,9 @@ export type Plan = {
 };
 export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number; e?: string; x?: string; f?: boolean }; // note, pj, bj and feel: see reflect.ts. e and x: first and last bite. f: the day's passage was read
 export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string };
-export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders };
+export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders; look: Look };
 
-export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' } });
+export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' }, look: LOOK });
 
 /* ---- dates: a day is "2027-01-04" in the phone's own calendar ---- */
 export const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -142,11 +143,11 @@ export function momentAt(s: State, at: Date): Moment {
 }
 
 /* ---- widget timelines ---- */
-export type CountdownProps = { phase: string; label: string; big: string; from: number; end: number; part: number; line: string; meal: string; day: number; total: number };
-export type ChecklistProps = { day: string; title: string; items: { k: string; n: string }[]; done: Record<string, boolean>; base: Record<string, boolean> };
+export type CountdownProps = { phase: string; label: string; big: string; from: number; end: number; part: number; line: string; meal: string; day: number; total: number; main?: string; warm?: string };
+export type ChecklistProps = { day: string; title: string; items: { k: string; n: string }[]; done: Record<string, boolean>; base: Record<string, boolean>; light?: string; dark?: string };
 // iOS draws these ahead of time, so the widget stays right for the whole plan even if the app is never opened.
 export function countdownEntries(s: State, now = new Date()): { date: Date; props: CountdownProps }[] {
-  const times = new Set<number>([now.getTime()]), p = s.plan;
+  const times = new Set<number>([now.getTime()]), p = s.plan, c = paint(s.look, false);
   if (p) {
     const t = iso(now), last = everyday(p) ? add(t, 14) : add(p.start, p.days), w = windowOf(p);
     for (let d = t; diff(d, last) >= 0; d = add(d, 1)) {
@@ -155,18 +156,18 @@ export function countdownEntries(s: State, now = new Date()): { date: Date; prop
       if (!everyday(p) && diff(t, d) < 3 && diff(p.start, d) >= 0) for (let m = 120; m < 1440; m += 120) times.add(dayDate(d, m).getTime());
     }
   }
-  return [...times].filter(x => x >= now.getTime()).sort((a, b) => a - b).slice(0, 160).map(x => ({ date: new Date(x), props: momentAt(s, new Date(x)) }));
+  return [...times].filter(x => x >= now.getTime()).sort((a, b) => a - b).slice(0, 160).map(x => ({ date: new Date(x), props: { ...momentAt(s, new Date(x)), main: c.main, warm: c.eat } }));
 }
 export function checklistEntries(s: State, now = new Date()): { date: Date; props: ChecklistProps }[] {
-  const p = s.plan, t = iso(now);
-  if (!p) return [{ date: now, props: { day: '', title: 'Set up your plan in Steadfast', items: [], done: {}, base: {} } }];
+  const p = s.plan, t = iso(now), accent = { light: paint(s.look, false).on, dark: paint(s.look, true).on };
+  if (!p) return [{ date: now, props: { ...accent, day: '', title: 'Set up your plan in Steadfast', items: [], done: {}, base: {} } }];
   const n = everyday(p) ? 14 : Math.max(1, Math.min(60, diff(t, add(p.start, p.days)) + 1)), all = habitsOf(p);
   return Array.from({ length: n }, (_, k) => {
     const d = add(t, k), st = stage(p, d), i = diff(p.start, d), h = s.log[d]?.h || {};
     const items = st === 'done' ? [] : all.filter(x => st === 'on' || x.k !== 'give').map(x => ({ k: x.k, n: x.short }));
     const done: Record<string, boolean> = {};
     items.forEach(x => { done[x.k] = !!h[x.k]; });
-    return { date: k ? dayDate(d) : now, props: { day: d, title: everyday(p) ? 'Today’s goals' : st === 'prep' ? (i === -1 ? 'Fast starts tomorrow' : `Fast starts in ${-i} days`) : st === 'on' ? `Day ${i + 1} of ${p.days}` : `${p.days} days complete`, items, done, base: { ...done } } };
+    return { date: k ? dayDate(d) : now, props: { ...accent, day: d, title: everyday(p) ? 'Today’s goals' : st === 'prep' ? (i === -1 ? 'Fast starts tomorrow' : `Fast starts in ${-i} days`) : st === 'on' ? `Day ${i + 1} of ${p.days}` : `${p.days} days complete`, items, done, base: { ...done } } };
   });
 }
 // Takes ticks that were made on the widget into the log. `base` is what the app last wrote, so only the person's own taps count.

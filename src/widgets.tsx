@@ -8,7 +8,7 @@ import type { ChecklistProps, CountdownProps } from './plan';
 const CountdownView = (p: CountdownProps, env: WidgetEnvironment) => {
   'widget';
   const f = env.widgetFamily, white = '#FFFFFF', soft = '#FFFFFFD9';
-  const ground = p.phase === 'eat' ? '#C9371C' : '#1D46E8';
+  const ground = p.phase === 'eat' ? p.warm || '#C9371C' : p.main || '#1D46E8';
   const live = p.end > 0;
   const time = (size: number) => live
     ? <Text timerInterval={{ lower: new Date(p.from), upper: new Date(p.end) }} countsDown modifiers={[font({ size, weight: 'heavy' }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.6), multilineTextAlignment('leading'), foregroundStyle(white)]} />
@@ -55,12 +55,12 @@ const CountdownView = (p: CountdownProps, env: WidgetEnvironment) => {
 const ChecklistView = (p: ChecklistProps, env: WidgetEnvironment) => {
   'widget';
   const large = env.widgetFamily === 'systemLarge', max = large ? 9 : 8, tight = !large && p.items.length > 6, dark = env.colorScheme === 'dark';
-  const ink = dark ? '#F4F5F8' : '#11131A', dim = dark ? '#A9AEBC' : '#565B69', blue = dark ? '#8FA6FF' : '#1D46E8';
+  const ink = dark ? '#F4F5F8' : '#11131A', dim = dark ? '#A9AEBC' : '#565B69', accent = dark ? p.dark || '#8FA6FF' : p.light || '#1D46E8';
   const items = p.items.slice(0, max), left = p.items.filter(x => !p.done[x.k]).length;
   const row = (x: { k: string; n: string }) => (
     <Button key={x.k} target={x.k} onPress={() => ({ done: { ...p.done, [x.k]: !p.done[x.k] } })} modifiers={[buttonStyle('plain'), accessibilityLabel(x.n + (p.done[x.k] ? ', done' : ', not done'))]}>
       <HStack spacing={8} modifiers={[frame({ height: large ? 30 : tight ? 25 : 31 })]}>
-        <Image systemName={p.done[x.k] ? 'checkmark.circle.fill' : 'circle'} size={tight ? 19 : 21} color={p.done[x.k] ? blue : dim} />
+        <Image systemName={p.done[x.k] ? 'checkmark.circle.fill' : 'circle'} size={tight ? 19 : 21} color={p.done[x.k] ? accent : dim} />
         <Text modifiers={[font({ size: tight ? 15 : 16, weight: 'semibold' }), foregroundStyle(p.done[x.k] ? dim : ink), strikethrough({ isActive: !!p.done[x.k], pattern: 'solid' }), lineLimit(1), minimumScaleFactor(0.75)]}>{x.n}</Text>
         <Spacer />
       </HStack>
@@ -70,7 +70,7 @@ const ChecklistView = (p: ChecklistProps, env: WidgetEnvironment) => {
   return (
     <VStack alignment="leading" spacing={large ? 6 : tight ? 2 : 4} modifiers={[containerBackground(dark ? '#101217' : '#FFFFFF', 'widget'), widgetURL('steadfast://today')]}>
       <HStack>
-        <Text modifiers={[font({ size: 16, weight: 'heavy' }), foregroundStyle(blue), lineLimit(1)]}>{p.title}</Text>
+        <Text modifiers={[font({ size: 16, weight: 'heavy' }), foregroundStyle(accent), lineLimit(1)]}>{p.title}</Text>
         <Spacer />
         {p.items.length ? <Text modifiers={[font({ size: 14, weight: 'medium' }), foregroundStyle(dim)]}>{left ? left + ' left' : 'All done'}</Text> : null}
       </HStack>

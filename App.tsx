@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Pressable, View } from 'react-native';
+import { Alert, Appearance, AppState, Linking, Pressable, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { lookOf } from './src/colors';
 import { currentKg } from './src/body';
 import { allowed, askToNotify, drawWidgets, onWidgetTap, planAlerts, tap, widgetEntries } from './src/phone';
 import { add, blank, eats, harvest, iso, newPlan, stage, toFast, type Plan, type State } from './src/plan';
@@ -11,14 +12,14 @@ import { PlanTab, Progress, Today } from './src/screens';
 import type { readBackup } from './src/journey';
 import { MealsTab } from './src/MealsUI';
 import { Setup } from './src/Setup';
-import { T, useTheme } from './src/ui';
+import { LookContext, T, useTheme } from './src/ui';
 
 const KEY = 'steadfast.v1';
 type Tab = 'today' | 'meals' | 'progress' | 'plan';
 const TABS: [Tab, string, string][] = [['today', 'Today', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2'], ['meals', 'Meals', 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4'], ['progress', 'Progress', 'M5 20v-7M12 20V5M19 20v-10'], ['plan', 'Plan', 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6']];
 
 function Main() {
-  const c = useTheme(), inset = useSafeAreaInsets(), [s, setS] = useState<State | null>(null), [tab, setTab] = useState<Tab>('today'), [edit, setEdit] = useState<'' | 'edit' | 'rest' | 'fast'>(''), [now, setNow] = useState(new Date()), [alerts, setAlerts] = useState(false);
+  const [s, setS] = useState<State | null>(null), c = useTheme(s?.look), inset = useSafeAreaInsets(), [tab, setTab] = useState<Tab>('today'), [edit, setEdit] = useState<'' | 'edit' | 'rest' | 'fast'>(''), [now, setNow] = useState(new Date()), [alerts, setAlerts] = useState(false);
   const live = useRef<State>(blank()), busy = useRef(Promise.resolve()), later = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Keeps, draws and plans one state. Runs one at a time, and always takes in the widget's ticks before it draws over them.
@@ -36,7 +37,7 @@ function Main() {
     let on = true;
     (async () => {
       let start = blank();
-      try { const raw = await AsyncStorage.getItem(KEY), old = raw ? JSON.parse(raw) : null; if (old?.v === 1) start = { ...start, ...old, rem: { ...start.rem, ...old.rem } }; } catch (e) { console.warn('Could not load', e); }
+      try { const raw = await AsyncStorage.getItem(KEY), old = raw ? JSON.parse(raw) : null; if (old?.v === 1) start = { ...start, ...old, rem: { ...start.rem, ...old.rem }, look: lookOf(old.look) }; } catch (e) { console.warn('Could not load', e); }
       if (!on) return;
       live.current = start; setS(start); setAlerts(await allowed().catch(() => false)); void settle();
     })();
@@ -49,7 +50,11 @@ function Main() {
     return () => { on = false; app.remove(); stop(); clearInterval(clock); };
   }, [settle]);
 
-  if (!s) return <View style={{ flex: 1, backgroundColor: '#1D46E8' }} />;
+  // Keyboards, pickers and the status bar belong to the system, so they are told too
+  const mode = s?.look.mode || 'auto';
+  useEffect(() => { Appearance.setColorScheme?.(mode === 'auto' ? 'unspecified' : mode); }, [mode]);
+
+  if (!s) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
   const p = s.plan;
   const turnOn = async (want: boolean) => {
     if (!want) return set(o => ({ ...o, rem: { ...o.rem, on: false } }));
@@ -63,15 +68,15 @@ function Main() {
     if (first) { const ok = await askToNotify().catch(() => false); setAlerts(ok); set(o => ({ ...o, rem: { ...o.rem, on: ok } })); }
   };
   // The file replaces everything on this phone. PlanTab asks first.
-  const restore = (data: NonNullable<ReturnType<typeof readBackup>>['data']) => { const b = blank(), d = data as Partial<State>; setTab('today'); set(() => ({ ...b, ...d, v: 1, rem: { ...b.rem, ...d.rem } })); };
+  const restore = (data: NonNullable<ReturnType<typeof readBackup>>['data']) => { const b = blank(), d = data as Partial<State>; setTab('today'); set(() => ({ ...b, ...d, v: 1, rem: { ...b.rem, ...d.rem }, look: lookOf(d.look) })); };
   if (!p || edit) {
     const base = p?.body ? { ...p, body: { ...p.body, kg: currentKg(s.weights, p.body.kg) } } : p;
     const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1), aim: '' } : edit === 'fast' ? toFast(base, now) : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;
-    return <><StatusBar style="auto" /><Setup from={from} canCancel={!!p} onCancel={() => setEdit('')} onSave={saved} /></>;
+    return <LookContext.Provider value={s.look}><StatusBar style="auto" /><Setup from={from} canCancel={!!p} onCancel={() => setEdit('')} onSave={saved} /></LookContext.Provider>;
   }
   const shown = tab === 'meals' && !eats(p) ? 'today' : tab;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <LookContext.Provider value={s.look}><View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={shown === 'today' ? 'light' : 'auto'} />
       <View style={{ flex: 1 }}>
         {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} /> : shown === 'meals' ? <MealsTab s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
@@ -81,7 +86,7 @@ function Main() {
         {TABS.filter(t => t[0] !== 'meals' || eats(p)).map(([k, n, d]) => <Pressable key={k} accessibilityRole="tab" accessibilityLabel={n} accessibilityState={{ selected: shown === k }} onPress={() => { tap(); setTab(k); }} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}>
           <Svg width={25} height={25} viewBox="0 0 24 24"><Path d={d} fill="none" stroke={shown === k ? c.on : c.dim} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></Svg><T v="s" color={shown === k ? c.on : c.dim} style={{ fontSize: 13, fontWeight: '600' }}>{n}</T></Pressable>)}
       </View>
-    </View>
+    </View></LookContext.Provider>
   );
 }
 export default function App() { return <SafeAreaProvider><Main /></SafeAreaProvider>; }

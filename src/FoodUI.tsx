@@ -7,7 +7,7 @@ import { average, cooked, favorites, madeKey, mark, times, unmark, weekly, type 
 import { tap } from './phone';
 import { add, fmt, iso, type State } from './plan';
 import { recipe } from './recipes';
-import { BLUE, Btn, Note, st, T, useTheme } from './ui';
+import { Btn, Note, st, T, useTheme } from './ui';
 
 type Set = (f: (s: State) => State) => void;
 
@@ -68,5 +68,5 @@ export function Nutrition({ items, one, flags }: { items: Item[]; one?: string; 
 }
 export function OneFood({ item, flags }: { item: Item; flags: string[] }) {
   const c = useTheme(), [per100, setPer] = useState(false);
-  return <View><View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: c.card }}>{([[item.label, false], ['100 g', true]] as [string, boolean][]).map(([l, v]) => { const on = per100 === v; return <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setPer(v)} style={{ flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? BLUE : undefined }}><T v="b" color={on ? '#FFF' : c.ink}>{l}</T></Pressable>; })}</View><Nutrition items={[per100 ? { ...item, g: 100 } : item]} one={item.name} flags={flags} /></View>;
+  return <View><View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: c.card }}>{([[item.label, false], ['100 g', true]] as [string, boolean][]).map(([l, v]) => { const on = per100 === v; return <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setPer(v)} style={{ flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.main : undefined }}><T v="b" color={on ? '#FFF' : c.ink}>{l}</T></Pressable>; })}</View><Nutrition items={[per100 ? { ...item, g: 100 } : item]} one={item.name} flags={flags} /></View>;
 }
