@@ -52,7 +52,7 @@
       [
         "expo-widgets",
         {
-          "bundleIdentifier": "app.steadfastfasting.ios.widgets",
+          "bundleIdentifier": "app.steadfastfasting.ios.expowidgetstarget",
           "groupIdentifier": "group.app.steadfastfasting.ios",
           "widgets": [
             {
