@@ -2,6 +2,7 @@
 
 import { currentKg, targets, tooLight, type Body, type Weights } from './body';
 import type { Prayers, Reading, Reads } from './faith';
+import { eatSpan, passageFor } from './journey';
 import type { Made } from './made';
 import { blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
 export type Why = 'faith' | 'health' | 'both';
@@ -12,8 +13,9 @@ export type Plan = {
   why: Why | ''; flags: string[]; cleared: boolean; asked: boolean; days: number; start: string; sched: Sched | ''; open: string; style: Style | '';
   people?: number; cook?: number; // who eats at home, oneself included, and the most active minutes for a meal (0 for any)
   likes: string[]; avoid: string[]; caf: 'keep' | 'taper' | 'none' | ''; cut: string; habits: string[]; own: string[]; give: string[]; body?: Body | null;
+  aim?: string; // what this fast is for, in the person's own words
 };
-export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number }; // note, pj, bj and feel: see reflect.ts
+export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number; e?: string; x?: string; f?: boolean }; // note, pj, bj and feel: see reflect.ts. e and x: first and last bite. f: the day's passage was read
 export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string };
 export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders };
 
@@ -65,10 +67,13 @@ export const isFood = (p: Plan) => kind(p) !== 'rest' && !everyday(p); // a fast
 export const eats = (p: Plan) => kind(p) !== 'rest' && (!everyday(p) || (!!p.style && p.likes.length > 0));
 // Ends the fast and keeps the goals. One meal a day belongs to a fast, so meal ideas go to two.
 export const toEveryday = (p: Plan, today: string): Plan => ({ ...p, mode: 'habits', start: today, sched: p.sched === 'omad' ? 'two' : p.sched });
-export const toFast = (p: Plan, now = new Date()): Plan => { const n = newPlan(now); return { ...p, mode: 'fast', start: n.start, days: n.days }; };
+export const toFast = (p: Plan, now = new Date()): Plan => { const n = newPlan(now); return { ...p, mode: 'fast', start: n.start, days: n.days, aim: '' }; };
 export const windowOf = (p: Plan) => { const s = SCHED[(p.sched || 'twelve') as Sched], open = mins(p.open); return { open, len: s.len, close: open + s.len, meals: s.meals }; };
 // An eating window never runs past midnight.
 export const fitOpen = (p: Plan) => { const s = SCHED[(p.sched || 'twelve') as Sched]; return hm(Math.min(mins(p.open), 1439 - s.len)); };
+
+// The day's eating window, moved to when someone really ate
+export const ateOn = (s: State, d: string) => { const w = windowOf(s.plan!); return eatSpan(s.log[d], w.open, w.len, w.meals); };
 
 export type Habit = { k: string; n: string; short: string };
 export function habitsOf(p: Plan): Habit[] {
@@ -126,13 +131,13 @@ export function momentAt(s: State, at: Date): Moment {
   if (everyday(p)) { const n = habitsOf(p).length, k = doneCount(s, t); return { ...base, total: 0, day: k, phase: 'rest', label: 'Goals today', big: `${k} of ${n}`, part: n ? k / n : 0, line: n && k === n ? 'All done' : 'Keep it going' }; }
   const day = Math.max(0, Math.min(p.days, i + 1)), mealName = (d: string) => mealsFor(s, d)[0]?.n || '', win = clock(w.open) + ' to ' + clock(w.close);
   if (i < 0) return { ...base, day, phase: 'prep', label: 'Until day 1', big: -i === 1 ? '1 day' : -i + ' days', part: Math.max(0.03, 1 + i / 14), line: 'Starts ' + fmt(p.start, { weekday: 'short', month: 'short', day: 'numeric' }) };
-  const open = dayDate(t, w.open).getTime(), close = dayDate(t, w.close).getTime();
+  const ate = ateOn(s, t), last = ateOn(s, add(t, -1)), open = dayDate(t, ate.from).getTime(), close = dayDate(t, ate.to).getTime();
   if (i >= p.days || (i === p.days - 1 && isFood(p) && now >= close)) return { ...base, day, phase: 'done', label: 'Complete', big: p.days + ' days', part: 1, line: 'Well done' };
   if (!isFood(p)) return { ...base, day, phase: 'rest', label: 'Day', big: `${i + 1} of ${p.days}`, part: (i + 1) / p.days, line: p.give.join(', ') };
   if (tooLight(p.body, s.weights)) return { ...base, day, phase: 'paused', label: 'Fasting', big: 'On hold', part: 1, line: 'Eat regular meals' };
   if (s.log[t]?.stop) return { ...base, day, phase: 'paused', label: 'Today', big: 'Paused', part: 1, line: 'Fasting resumes tomorrow' };
-  if (now >= open && now < close) return { ...base, day, phase: 'eat', label: 'Left to eat', big: '', from: open, end: close, part: (now - open) / (close - open), line: 'Until ' + clock(w.close), meal: mealName(t) };
-  const before = now < open, end = before ? open : dayDate(add(t, 1), w.open).getTime(), from = before ? dayDate(add(t, -1), w.close).getTime() : close;
+  if (now >= open && now < close) return { ...base, day, phase: 'eat', label: 'Left to eat', big: '', from: open, end: close, part: (now - open) / (close - open), line: 'Until ' + clock(ate.to), meal: mealName(t) };
+  const before = now < open, end = before ? open : dayDate(add(t, 1), w.open).getTime(), from = before ? dayDate(add(t, -1), last.to).getTime() : close;
   return { ...base, day, phase: 'fast', label: 'Until you eat', big: '', from, end, part: (now - from) / (end - from), line: win, meal: mealName(before ? t : add(t, 1)) };
 }
 
@@ -146,7 +151,7 @@ export function countdownEntries(s: State, now = new Date()): { date: Date; prop
     const t = iso(now), last = everyday(p) ? add(t, 14) : add(p.start, p.days), w = windowOf(p);
     for (let d = t; diff(d, last) >= 0; d = add(d, 1)) {
       times.add(dayDate(d).getTime());
-      if (isFood(p) && diff(p.start, d) >= 0 && diff(d, last) > 0) { times.add(dayDate(d, w.open).getTime()); times.add(dayDate(d, w.close).getTime()); }
+      if (isFood(p) && diff(p.start, d) >= 0 && diff(d, last) > 0) { const a = ateOn(s, d); times.add(dayDate(d, a.from).getTime()); times.add(dayDate(d, a.to).getTime()); }
       if (!everyday(p) && diff(t, d) < 3 && diff(p.start, d) >= 0) for (let m = 120; m < 1440; m += 120) times.add(dayDate(d, m).getTime());
     }
   }
@@ -195,9 +200,10 @@ export function notesFor(s: State, now = new Date()): Note[] {
       if (!s.rem[r.k]) continue;
       if ((r.k === 'pray' || r.k === 'caf') && l.h?.[r.k]) continue;
       if ((r.k === 'open' || r.k === 'close') && (l.stop || l.h?.ate || tooLight(p.body, s.weights))) continue;
+      const ate = ateOn(s, d); if ((r.k === 'open' && ate.began) || (r.k === 'close' && ate.ended)) continue;
       if (r.k === 'check' && doneCount(s, d) === all) continue;
-      const text = { pray: ['Time to pray', everyday(p) ? 'Your prayer list is ready.' : `Day ${k + 1} of ${p.days}`], caf: ['Finish your caffeine', `Your cutoff is ${clock(mins(p.cut))}`], open: ['You can eat now', meal ? meal + '. Start small, then eat a full plate.' : 'Start small, then eat a full plate.'], close: ['30 minutes left to eat', 'Make sure you have had enough.'], check: ['How did today go?', 'Tick off what you did.'] }[r.k];
-      out.push({ at: dayDate(d, r.at ?? mins(s.rem[r.t!])), title: text[0], body: text[1] });
+      const text = { pray: ['Time to pray', everyday(p) ? 'Your prayer list is ready.' : `Day ${k + 1} of ${p.days}. ${p.why === 'health' ? 'Your prayer list is ready.' : 'Today’s passage is ' + passageFor(k + 1, p.days).ref + '.'}`], caf: ['Finish your caffeine', `Your cutoff is ${clock(mins(p.cut))}`], open: ['You can eat now', meal ? meal + '. Start small, then eat a full plate.' : 'Start small, then eat a full plate.'], close: ['30 minutes left to eat', 'Make sure you have had enough.'], check: ['How did today go?', 'Tick off what you did.'] }[r.k];
+      out.push({ at: dayDate(d, r.k === 'close' ? ate.to - 30 : r.at ?? mins(s.rem[r.t!])), title: text[0], body: text[1] });
     }
   }
   const next = out.filter(n => n.at.getTime() > now.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime());

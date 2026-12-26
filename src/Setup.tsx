@@ -25,7 +25,8 @@ export function Setup({ from, canCancel, onCancel, onSave }: { from: Plan; canCa
     mode: () => ['What would you like to do?', 'You can switch any time.', <View style={{ gap: 10 }}>
       <Option on={p.mode === 'fast' || (!p.mode && !!p.why)} title="Plan a fast" sub="A set number of days, with your habits along the way" onPress={() => { if (everyday(p)) { const n = newPlan(); set({ mode: 'fast', start: n.start, days: n.days }); } else set({ mode: 'fast' }); }} />
       <Option on={everyday(p)} title="Just build habits" sub="A daily checklist, reading, prayer and journal. No fasting." onPress={() => set({ mode: 'habits', start: today })} /></View>, !!p.mode || !!p.why],
-    why: () => [everyday(p) ? 'What are these habits for?' : 'What is this fast for?', 'A few questions, then you get a plan built from your answers.', <View style={{ gap: 10 }}>{WHY.map(([k, t, s]) => <Option key={k} on={p.why === k} title={t} sub={s} onPress={() => set({ why: k, habits: k === 'health' ? p.habits.filter(h => h !== 'pray') : [...new Set(['pray', ...p.habits])] })} />)}</View>, !!p.why],
+    why: () => [everyday(p) ? 'What are these habits for?' : 'What is this fast for?', 'A few questions, then you get a plan built from your answers.', <View style={{ gap: 10 }}>{WHY.map(([k, t, s]) => <Option key={k} on={p.why === k} title={t} sub={s} onPress={() => set({ why: k, habits: k === 'health' ? p.habits.filter(h => h !== 'pray') : [...new Set(['pray', ...p.habits])] })} />)}
+      {p.why && !everyday(p) ? <View style={{ marginTop: 14 }}><T v="b">{p.why === 'health' ? 'What do you hope to get out of it?' : 'What are you praying for?'}</T><T v="s" dim style={{ marginBottom: 8 }}>Optional. You'll see it each day of the fast.</T><TextInput accessibilityLabel={p.why === 'health' ? 'What do you hope to get out of it?' : 'What are you praying for?'} placeholder="A few words is enough" placeholderTextColor={c.dim} maxLength={160} value={p.aim || ''} onChangeText={aim => set({ aim })} style={field} /></View> : null}</View>, !!p.why],
     safe: () => {
       const pick = (v: string) => { const flags = v === 'none' ? ['none'] : flip(p.flags.filter(x => x !== 'none'), v), next = { ...p, flags, cleared: false, asked: false }; set({ flags, cleared: false, asked: false, ...(kind(next) === 'ask' ? { sched: '' as const, style: '' as const } : {}) }); };
       return ['Do any of these apply to you?', 'Fasting is risky for some people. Your answer changes the plan.', <View style={{ gap: 10 }}>{FLAGS.map(([k, t]) => <Option key={k} on={p.flags.includes(k)} title={t} onPress={() => pick(k)} />)}<Option on={p.flags.includes('none')} title="None of these" onPress={() => pick('none')} /></View>, p.flags.length > 0];
@@ -63,7 +64,7 @@ export function Setup({ from, canCancel, onCancel, onSave }: { from: Plan; canCa
   };
   const [title, sub, body, ok] = view[step]();
   const next = () => {
-    if (step === 'review') return onSave(p);
+    if (step === 'review') return onSave({ ...p, aim: p.aim?.trim() });
     if (step === 'body') {
       // A height, weight or age that rules out a food fast leads to the plan without one.
       if (read.stop) { set({ flags: [read.stop], body: null, cleared: false, asked: false }); return setI(2); }

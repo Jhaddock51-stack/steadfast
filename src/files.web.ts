@@ -1,0 +1,2 @@
+export async function shareFile(name: string, text: string): Promise<void> { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); }
+export const pickFile = (): Promise<string | null> => new Promise(done => { const i = document.createElement('input'); i.type = 'file'; i.id = 'pickfile'; i.style.display = 'none'; document.body.append(i); i.onchange = async () => { done(i.files?.[0] ? await i.files[0].text() : null); i.remove(); }; i.click(); });

@@ -8,6 +8,7 @@ import { currentKg } from './src/body';
 import { allowed, askToNotify, drawWidgets, onWidgetTap, planAlerts, tap, widgetEntries } from './src/phone';
 import { add, blank, eats, harvest, iso, newPlan, stage, toFast, type Plan, type State } from './src/plan';
 import { PlanTab, Progress, Today } from './src/screens';
+import type { readBackup } from './src/journey';
 import { MealsTab } from './src/MealsUI';
 import { Setup } from './src/Setup';
 import { T, useTheme } from './src/ui';
@@ -61,9 +62,11 @@ function Main() {
     set(o => { const kg = plan.body?.kg, t = iso(new Date()), known = o.plan?.body ? currentKg(o.weights, o.plan.body.kg) : 0; return { ...o, plan, weights: kg && Math.abs(kg - known) > 0.05 ? { ...o.weights, [t]: { k: kg, t: Date.now() } } : o.weights }; });
     if (first) { const ok = await askToNotify().catch(() => false); setAlerts(ok); set(o => ({ ...o, rem: { ...o.rem, on: ok } })); }
   };
+  // The file replaces everything on this phone. PlanTab asks first.
+  const restore = (data: NonNullable<ReturnType<typeof readBackup>>['data']) => { const b = blank(), d = data as Partial<State>; setTab('today'); set(() => ({ ...b, ...d, v: 1, rem: { ...b.rem, ...d.rem } })); };
   if (!p || edit) {
     const base = p?.body ? { ...p, body: { ...p.body, kg: currentKg(s.weights, p.body.kg) } } : p;
-    const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1) } : edit === 'fast' ? toFast(base, now) : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;
+    const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1), aim: '' } : edit === 'fast' ? toFast(base, now) : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;
     return <><StatusBar style="auto" /><Setup from={from} canCancel={!!p} onCancel={() => setEdit('')} onSave={saved} /></>;
   }
   const shown = tab === 'meals' && !eats(p) ? 'today' : tab;
@@ -72,7 +75,7 @@ function Main() {
       <StatusBar style={shown === 'today' ? 'light' : 'auto'} />
       <View style={{ flex: 1 }}>
         {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} /> : shown === 'meals' ? <MealsTab s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
-          : <PlanTab s={s} set={set} now={now} alerts={alerts} onAlerts={v => { void turnOn(v); }} onEdit={() => setEdit('edit')} onFast={() => setEdit('fast')} onWipe={() => { setTab('today'); set(() => blank()); }} />}
+          : <PlanTab s={s} set={set} now={now} alerts={alerts} onAlerts={v => { void turnOn(v); }} onEdit={() => setEdit('edit')} onFast={() => setEdit('fast')} onWipe={() => { setTab('today'); set(() => blank()); }} onRestore={restore} />}
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, paddingBottom: inset.bottom, backgroundColor: c.bg }}>
         {TABS.filter(t => t[0] !== 'meals' || eats(p)).map(([k, n, d]) => <Pressable key={k} accessibilityRole="tab" accessibilityLabel={n} accessibilityState={{ selected: shown === k }} onPress={() => { tap(); setTab(k); }} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}>
