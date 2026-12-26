@@ -64,7 +64,7 @@ export function Ring({ part, big, label, size = 270 }: { part: number; big: stri
         <Circle cx={100} cy={100} r={r} stroke="#FFFFFF" strokeOpacity={0.22} strokeWidth={16} fill="none" />
         <Circle cx={100} cy={100} r={r} stroke="#FFFFFF" strokeWidth={16} strokeLinecap="round" fill="none" strokeDasharray={`${Math.min(1, Math.max(0.004, part)) * C} ${C}`} transform="rotate(-90 100 100)" />
       </Svg>
-      <Text allowFontScaling={false} adjustsFontSizeToFit numberOfLines={1} style={{ width: size * 0.66, textAlign: 'center', color: '#FFF', fontSize: 46, fontWeight: '800', letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{big}</Text>
+      <Text allowFontScaling={false} adjustsFontSizeToFit numberOfLines={1} style={{ width: size * 0.76, textAlign: 'center', color: '#FFF', fontSize: 46, fontWeight: '800', letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{big}</Text>
       <Text allowFontScaling={false} style={{ width: size * 0.6, textAlign: 'center', color: '#FFF', fontSize: 16 }}>{label}</Text>
     </View>
   );

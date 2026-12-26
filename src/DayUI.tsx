@@ -3,8 +3,10 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { showKg } from './body';
 import { FaithDay } from './FaithUI';
 import { Drop, Stars } from './FoodUI';
+import { gap, passageFor } from './journey';
+import { putLog, Times } from './JourneyUI';
 import { cooked, madeKey, mark } from './made';
-import { add, diff, eats, everyday, fmt, habitsOf, isFood, iso, mealsFor, type State } from './plan';
+import { add, diff, eats, everyday, fmt, habitsOf, isFood, iso, mealsFor, windowOf, type State } from './plan';
 import type { Kind } from './reflect';
 import { Reflection } from './ReflectUI';
 import { Btn, Note, Row, st, T, useTheme } from './ui';
@@ -28,6 +30,8 @@ export function DaySheet({ day: d, tab, open, s, set }: { day: string; tab?: Kin
           <H3>{`Goals, ${n} of ${H.length} done`}</H3><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden', marginBottom: 4 }}><View style={{ height: 12, width: `${H.length ? (n / H.length) * 100 : 0}%`, backgroundColor: c.on }} /></View>
           {H.map(h => <Row key={h.k} on={!!l.h?.[h.k]} label={h.n} onPress={() => log({ h: { ...l.h, [h.k]: !l.h?.[h.k] } })} />)}
           {l.stop && food ? <Note>You chose to eat early this day.</Note> : null}
+          {isFood(p) && on ? <><H3>Eating times</H3><Times l={l} put={f => putLog(set, d, f)} early={windowOf(p).open} />{gap(s.log[add(d, -1)], l) ? <T v="s" dim>{`About ${Math.round(gap(s.log[add(d, -1)], l))} hours after your last bite the day before.`}</T> : null}</> : null}
+          {l.f && !all && on ? <><H3>Passage</H3><T>{passageFor(i + 1, p.days).ref}</T></> : null}
           <H3>Reflection</H3><Reflection key={d} s={s} set={set} d={d} tab={tab} />
           <FaithDay s={s} d={d} />
           {made.length || plan.length ? <H3>{made.length + plan.length > 1 ? 'Meals' : 'Meal'}</H3> : null}
