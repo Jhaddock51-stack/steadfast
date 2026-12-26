@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const code = f => ts.transpileModule(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), { compilerOptions: { module: 'ESNext', target: 'ES2022' } }).outputText;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'steadfast-')), use = f => import(pathToFileURL(path.join(dir, f + '.mjs')).href);
-for (const f of ['body', 'faith', 'food', 'journey', 'library', 'made', 'plan', 'recipes', 'reflect']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
+for (const f of ['body', 'colors', 'faith', 'food', 'journey', 'library', 'made', 'plan', 'recipes', 'reflect']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
 const P = { ...await use('body'), ...await use('plan') }, R = await use('recipes');
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok  ' + name); };
 const plan = (x = {}) => ({ ...P.newPlan(new Date(2026, 11, 22)), why: 'both', flags: ['none'], start: '2027-01-04', sched: 'omad', open: '17:30', style: 'keto', likes: ['beef', 'pork', 'poultry', 'fish', 'shell'], caf: 'keep', habits: ['pray', 'water', 'read', 'walk', 'journal'], ...x });
@@ -86,6 +86,14 @@ ok('the look back tells the truth', () => {
   const arg = { log, habits: [{ k: 'water', n: 'Water' }, { k: 'pray', n: 'Pray' }], made: { '2027-01-05|Taco bowl': { r: 4, t: 1 }, '2026-12-01|Taco bowl': { r: 1, t: 1 } }, prayers, reads, weights: { '2027-01-01': { k: 90, t: 1 }, '2027-01-08': { k: 88.5, t: 1 }, '2027-01-09': { k: 0, t: 1 } }, from: '2027-01-04', to: '2027-01-10' }, l = J.lookBack(arg);
   assert.equal(l.days, 7); assert.equal(l.shown, 4); assert.deepEqual(l.best, { n: 'Pray', c: 2 }); assert.equal(l.people, 1); assert.deepEqual(l.answered, [{ n: 'Mom', how: 'She is home' }]); assert.equal(l.chapters, 3); assert.equal(l.meals, 1); assert.equal(l.stars, 4); assert.equal(l.kg, -1.5); assert.deepEqual(l.words.map(x => x.text), ['First words', 'The best day', 'Last words']);
   assert.deepEqual(J.lookRows(J.lookBack({ ...arg, log: {}, made: {}, prayers: {}, reads: {}, weights: {} })), [['Days you showed up', '0 of 7']]); assert.equal(J.lookBack({ ...arg, weights: { '2027-01-05': { k: 80, t: 1 } } }).kg, null);
+});
+const CO = await use('colors');
+ok('every color set can be read, in light and dark', () => {
+  const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }, bad = [];
+  for (const [k] of CO.COLORS) for (const dark of [false, true]) { const c = CO.paint({ color: k, mode: 'auto' }, dark); for (const [a, b, n] of [['#FFFFFF', c.main, 'white on main'], ['#FFFFFF', c.eat, 'white on eat'], [c.on, c.bg, 'accent on page'], [c.on, c.card, 'accent on card'], [c.ink, c.note, 'note'], [c.ink, c.l1, 'day 1'], [c.l2ink, c.l2, 'day 2']]) if (cr(a, b) < 4.5) bad.push(`${k} ${dark ? 'dark' : 'light'} ${n}: ${cr(a, b).toFixed(2)}`); }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(CO.lookOf({ color: '<b>', mode: 1 }), CO.LOOK); assert.deepEqual(CO.lookOf(undefined), CO.LOOK);
+  const s = state({}, { look: { color: 'green', mode: 'dark' } }), at = new Date(2027, 0, 5, 9); assert.equal(P.countdownEntries(s, at)[0].props.main, '#1B6B45'); assert.equal(P.checklistEntries(s, at)[0].props.light, '#1B6B45'); assert.deepEqual(J.readBackup(J.backupText(s, '2027-01-05')).data.look, { color: 'green', mode: 'dark' });
 });
 ok('a backup comes back whole, and a bad file is refused', () => {
   const s = state({ aim: 'Wisdom <b>' }, { log: { '2027-01-05': { h: { pray: true }, e: '18:00', x: '19:00', note: 'Hi "there"' } }, made: { '2027-01-05|Taco bowl': { r: 5, t: 1 } }, weights: { '2027-01-05': { k: 90, t: 1 } }, added: ['Foil'] }), b = J.readBackup(J.backupText(s, '2027-01-06'));

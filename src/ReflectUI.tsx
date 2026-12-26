@@ -7,7 +7,7 @@ import { cooked } from './made';
 import { tap } from './phone';
 import { diff, eats, habitsOf, iso, type Plan, type State } from './plan';
 import { anyWords, entries, FEEL, firstOpen, has, kindsFor, KINDS, promptFor, recap, type Kind } from './reflect';
-import { BLUE, Chip, st, T, useTheme } from './ui';
+import { Chip, st, T, useTheme } from './ui';
 
 type Set = (f: (s: State) => State) => void;
 const kindsOf = (p: Plan) => { const faith = p.why !== 'health'; return kindsFor(faith || p.habits.includes('pray'), faith || p.habits.includes('read')); };
@@ -18,7 +18,7 @@ export function Reflection({ s, set, d, tab }: { s: State; set: Set; d: string; 
   const write = (v: string) => set(o => { const was = o.log[d] || {}, now = { ...was, [k]: v }; return { ...o, log: { ...o.log, [d]: !anyWords(was) && anyWords(now) && o.plan!.habits.includes('journal') ? { ...now, h: { ...was.h, journal: true } } : now } }; });
   const facts = recap({ done: H.filter(h => l.h?.[h.k]).length, of: H.length, read, prayed: prayedOn(s.prayers, d).length, made: eats(p) ? cooked(s.made).filter(x => x.date === d).map(x => x.name) : [] });
   return <View>
-    {kinds.length > 1 ? <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: c.card, marginBottom: 12 }}>{kinds.map(([x, short, name]) => { const on = x === k; return <Pressable key={x} accessibilityRole="tab" accessibilityLabel={name + (has(l, x) ? ', written' : '')} accessibilityState={{ selected: on }} onPress={() => { tap(); go(x); }} style={{ flex: 1, flexDirection: 'row', gap: 7, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? BLUE : undefined }}><T v="b" color={on ? '#FFF' : c.ink}>{short}</T>{has(l, x) ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on ? '#FFF' : c.on }} /> : null}</Pressable>; })}</View> : null}
+    {kinds.length > 1 ? <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: c.card, marginBottom: 12 }}>{kinds.map(([x, short, name]) => { const on = x === k; return <Pressable key={x} accessibilityRole="tab" accessibilityLabel={name + (has(l, x) ? ', written' : '')} accessibilityState={{ selected: on }} onPress={() => { tap(); go(x); }} style={{ flex: 1, flexDirection: 'row', gap: 7, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.main : undefined }}><T v="b" color={on ? '#FFF' : c.ink}>{short}</T>{has(l, x) ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on ? '#FFF' : c.on }} /> : null}</Pressable>; })}</View> : null}
     {k === 'note' ? <><T v="s" dim>{'So far: ' + facts}</T><View style={[st.chips, { marginBottom: 14 }]}>{FEEL.map((x, i) => <Chip key={x} on={l.feel === i + 1} label={x} onPress={() => put({ feel: l.feel === i + 1 ? 0 : i + 1 })} />)}</View></> : null}
     <T v="b" style={{ marginBottom: 8 }}>{promptFor(k, n, read, d !== iso(new Date()))}</T>
     <TextInput key={k + d} accessibilityLabel={`${KINDS.find(x => x[0] === k)![2]} for ${dayTitle(d, iso(new Date()))}`} multiline maxLength={5000} placeholder="A line or two is plenty" placeholderTextColor={c.dim} value={l[k] || ''} onChangeText={write} style={{ backgroundColor: c.card, color: c.ink, borderRadius: 14, padding: 14, minHeight: 120, fontSize: 16, lineHeight: 23, textAlignVertical: 'top' }} />

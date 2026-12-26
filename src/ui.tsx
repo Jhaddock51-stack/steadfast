@@ -1,12 +1,12 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { LOOK, paint, type Look } from './colors';
 import { tap } from './phone';
 
-export const useTheme = () => useColorScheme() === 'dark'
-  ? { bg: '#101217', card: '#1B1E26', ink: '#F4F5F8', dim: '#A9AEBC', line: '#30343F', on: '#8FA6FF', note: '#1C2750', l1: '#26356F', l2: '#3450BD', l2ink: '#FFFFFF', done: '#1D5A36', doneInk: '#D5F7E1' }
-  : { bg: '#FFFFFF', card: '#F3F4F7', ink: '#11131A', dim: '#565B69', line: '#DCDFE6', on: '#1D46E8', note: '#E8EDFF', l1: '#CBD5FF', l2: '#8EA4FF', l2ink: '#11131A', done: '#BFEBCD', doneInk: '#0B4A26' };
-export const BLUE = '#1D46E8', CORAL = '#C9371C';
+// The chosen colors reach every screen from here. The phone's own light or dark setting counts until someone picks one.
+export const LookContext = createContext<Look>(LOOK);
+export const useTheme = (own?: Look) => { const given = useContext(LookContext), look = own || given, sys = useColorScheme(); return paint(look, look.mode === 'auto' ? sys === 'dark' : look.mode === 'dark'); };
 
 const SIZE = { h1: { fontSize: 30, lineHeight: 34, fontWeight: '800', letterSpacing: -0.5 }, h2: { fontSize: 21, lineHeight: 26, fontWeight: '800' }, b: { fontSize: 16, lineHeight: 22, fontWeight: '700' }, p: { fontSize: 16, lineHeight: 23 }, s: { fontSize: 14, lineHeight: 20 } } as const;
 export function T({ v = 'p', dim, color, style, children, ...rest }: { v?: keyof typeof SIZE; dim?: boolean; color?: string; style?: StyleProp<TextStyle>; children: ReactNode; numberOfLines?: number; accessibilityLiveRegion?: 'polite' }) {
@@ -17,7 +17,7 @@ export function Btn({ label, onPress, quiet, disabled, style }: { label: string;
   const c = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [st.btn, { backgroundColor: quiet ? c.card : BLUE, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 }, style]}>
+      style={({ pressed }) => [st.btn, { backgroundColor: quiet ? c.card : c.main, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 }, style]}>
       <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 16, fontWeight: quiet ? '600' : '800', color: quiet ? c.ink : '#FFF' }}>{label}</Text>
     </Pressable>
   );
@@ -26,7 +26,7 @@ export function Tick({ on }: { on: boolean }) {
   const c = useTheme();
   return (
     <Svg width={28} height={28} viewBox="0 0 28 28">
-      <Circle cx={14} cy={14} r={12} fill={on ? BLUE : 'none'} stroke={on ? BLUE : c.dim} strokeWidth={2} />
+      <Circle cx={14} cy={14} r={12} fill={on ? c.main : 'none'} stroke={on ? c.main : c.dim} strokeWidth={2} />
       {on ? <Path d="M8.5 14.5l4 4 7.5-8.5" stroke="#FFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
     </Svg>
   );
@@ -42,7 +42,7 @@ export function Option({ on, title, sub, disabled, onPress }: { on: boolean; tit
 export function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
   const c = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { tap(); onPress(); }} style={[st.chip, { backgroundColor: on ? BLUE : c.card }]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { tap(); onPress(); }} style={[st.chip, { backgroundColor: on ? c.main : c.card }]}>
       <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 16, fontWeight: '600', color: on ? '#FFF' : c.ink }}>{label}</Text>
     </Pressable>
   );
