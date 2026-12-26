@@ -5,7 +5,7 @@ import type { Prayers, Reading, Reads } from './faith';
 import { LOOK, paint, type Look } from './colors';
 import { eatSpan, passageFor } from './journey';
 import type { Made } from './made';
-import { blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
+import { nameOf, blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
 export type Why = 'faith' | 'health' | 'both';
 export type Sched = 'omad' | 'two' | 'ten' | 'twelve';
 export type Style = 'keto' | 'med' | 'plant' | 'any';
@@ -98,6 +98,7 @@ export function mealsFor(s: State, date: string): Slot[] {
 export const family = (p: Plan) => Math.max(1, p.people || 1);
 export const eaters = (s: State, id: string) => s.serves[id] ?? family(s.plan!);
 export const target = (s: State) => { const p = s.plan, h = { flags: p?.flags || [], cleared: !!p?.cleared }; return p?.body && !tooLight(p.body, s.weights) ? targets(p.body, currentKg(s.weights, p.body.kg), h) : null; };
+const dish = (s: State, d: string) => { const m = mealsFor(s, d)[0]; return m ? nameOf(m) : ''; }; // what the first meal of a day is called
 export const plateOf = (s: State, r: Recipe) => { const p = s.plan!, base = recipe(r.n, s.recipes) || r; return plateSize(base, p.flags.includes('organ') ? 0 : target(s)?.protein || 0, windowOf(p).meals, p.style || 'any'); };
 export type Planned = { id: string; date: string; k: number; r: Recipe; eaters: number; mine: number; servings: number };
 export const weekOf = (s: State, from: string, days = 7): Planned[] => Array.from({ length: days }, (_, d) => add(from, d)).flatMap(date => mealsFor(s, date).map((r, k) => { const e = eaters(s, r.id), mine = plateOf(s, r); return { id: r.id, date, k, r, eaters: e, mine, servings: mine + e - 1 }; }));
@@ -130,7 +131,7 @@ export function momentAt(s: State, at: Date): Moment {
   if (!p) return { ...base, phase: 'none', label: 'Steadfast', big: 'Set up', part: 0, line: 'Open the app to plan a fast' };
   const t = iso(at), i = diff(p.start, t), w = windowOf(p), now = at.getTime();
   if (everyday(p)) { const n = habitsOf(p).length, k = doneCount(s, t); return { ...base, total: 0, day: k, phase: 'rest', label: 'Goals today', big: `${k} of ${n}`, part: n ? k / n : 0, line: n && k === n ? 'All done' : 'Keep it going' }; }
-  const day = Math.max(0, Math.min(p.days, i + 1)), mealName = (d: string) => mealsFor(s, d)[0]?.n || '', win = clock(w.open) + ' to ' + clock(w.close);
+  const day = Math.max(0, Math.min(p.days, i + 1)), mealName = (d: string) => dish(s, d), win = clock(w.open) + ' to ' + clock(w.close);
   if (i < 0) return { ...base, day, phase: 'prep', label: 'Until day 1', big: -i === 1 ? '1 day' : -i + ' days', part: Math.max(0.03, 1 + i / 14), line: 'Starts ' + fmt(p.start, { weekday: 'short', month: 'short', day: 'numeric' }) };
   const ate = ateOn(s, t), last = ateOn(s, add(t, -1)), open = dayDate(t, ate.from).getTime(), close = dayDate(t, ate.to).getTime();
   if (i >= p.days || (i === p.days - 1 && isFood(p) && now >= close)) return { ...base, day, phase: 'done', label: 'Complete', big: p.days + ' days', part: 1, line: 'Well done' };
@@ -195,7 +196,7 @@ export function notesFor(s: State, now = new Date()): Note[] {
   const out: Note[] = [], today = iso(now), all = habitsOf(p).length;
   if (!everyday(p) && diff(today, p.start) > 0) out.push({ at: dayDate(add(p.start, -1), 19 * 60), title: 'Your fast starts tomorrow', body: isFood(p) ? 'Eat a good meal tonight and drink some water.' : 'Decide when you will pray or rest instead.' });
   for (let k = 0; k < (everyday(p) ? 60 : p.days); k++) {
-    const d = add(everyday(p) ? today : p.start, k), l = s.log[d] || {}, meal = isFood(p) ? mealsFor(s, d)[0]?.n : '';
+    const d = add(everyday(p) ? today : p.start, k), l = s.log[d] || {}, meal = isFood(p) ? dish(s, d) : '';
     if (diff(today, d) < 0) continue;
     for (const r of remKinds(p)) {
       if (!s.rem[r.k]) continue;

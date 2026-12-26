@@ -2,11 +2,12 @@
 // Everything about a recipe follows from its foods: allergens, food styles and nutrition. So a changed or added recipe is judged like ours.
 import { amounts, extras, FOODS, META, netCarbs, NUTS, type Amount, type Item } from './food';
 import { LIBRARY } from './library';
+import { resteps, retitle } from './rename';
 
 export type Part = [name: string, units: number]; // for one serving, in the unit of food.ts
-export type Recipe = { n: string; set: 'k' | 'r' | ''; a: number; total: number; items: Part[]; pantry: string; steps: string[]; own?: boolean; changed?: boolean; since?: string };
+export type Recipe = { n: string; set: 'k' | 'r' | ''; a: number; total: number; items: Part[]; pantry: string; steps: string[]; own?: boolean; changed?: boolean; since?: string; title?: string; named?: boolean }; // n never changes: ratings and days hold on to it. title: what it is called now. named: the person chose it
 // Kept by name. own: the person's recipe, otherwise a change to one of ours. off: taken back, kept so that another device learns of it.
-export type Saved = { a: number; total: number; items: Part[]; pantry: string; steps: string[]; own: boolean; since: string; t: number; off?: boolean };
+export type Saved = { a: number; total: number; items: Part[]; pantry: string; steps: string[]; own: boolean; since: string; t: number; off?: boolean; title?: string };
 export type Recipes = Record<string, Saved>;
 export type Want = { style: string; likes: string[]; avoid: string[]; cook: number }; // cook: the most active minutes, 0 for any
 export type Rated = Record<string, { r: number; off?: boolean }>; // made.ts, by "date|name"
@@ -17,11 +18,16 @@ let libOf: Recipes | null = null, lib: Recipe[] = [];
 export function library(saved: Recipes = {}): Recipe[] {
   if (saved === libOf) return lib;
   const live = Object.entries(saved).filter(([, x]) => !x.off), by = Object.fromEntries(live);
-  libOf = saved; return lib = [...BUILT_IN.map(r => by[r.n] && !by[r.n].own ? { ...r, ...pickOf(by[r.n]), changed: true } : r), ...live.filter(([n, x]) => x.own && !BUILT_IN.some(r => r.n === n)).map(([n, x]) => ({ n, set: '' as const, own: true, since: x.since, ...pickOf(x) }))];
+  libOf = saved; return lib = [...BUILT_IN.map(r => by[r.n] && !by[r.n].own ? { ...r, ...pickOf(by[r.n]), changed: true, ...follow(r, by[r.n]) } : r), ...live.filter(([n, x]) => x.own && !BUILT_IN.some(r => r.n === n)).map(([n, x]) => ({ n, set: '' as const, own: true, since: x.since, ...pickOf(x), ...(x.title ? { title: x.title, named: true } : {}) }))];
 }
 const pickOf = (x: Saved) => ({ a: x.a, total: x.total, items: known(x.items), pantry: x.pantry, steps: x.steps });
+// The name and the steps of a changed recipe follow its foods, until the person writes their own
+export const original = (n: string) => BUILT_IN.find(r => r.n === n);
+function follow(r: Recipe, x: Saved): Partial<Recipe> { const items = known(x.items), t = x.title || retitle(r.n, r.items, items); return { ...(t !== r.n ? { title: t } : {}), named: !!x.title, steps: x.steps.join() === r.steps.join() ? resteps(r.steps, r.items, items) : x.steps }; }
+export const nameOf = (r: { n: string; title?: string }) => r.title || r.n;
+export const called = (saved: Recipes, n: string) => { const r = recipe(n, saved); return r ? nameOf(r) : n; }; // for lists that only hold the first name
 export const recipe = (n: string, saved?: Recipes) => library(saved).find(r => r.n === n);
-export const save = (saved: Recipes, r: Recipe, today: string, now = Date.now()): Recipes => ({ ...saved, [r.n]: { a: r.a, total: Math.max(r.a, r.total), items: r.items, pantry: r.pantry, steps: r.steps, own: !!r.own, since: saved[r.n]?.since || today, t: now } });
+export const save = (saved: Recipes, r: Recipe, today: string, now = Date.now()): Recipes => ({ ...saved, [r.n]: { a: r.a, total: Math.max(r.a, r.total), items: r.items, pantry: r.pantry, steps: r.steps, own: !!r.own, since: saved[r.n]?.since || today, t: now, ...(r.named && r.title && r.title !== r.n ? { title: r.title } : {}) } });
 export const remove = (saved: Recipes, n: string, now = Date.now()): Recipes => saved[n] ? { ...saved, [n]: { ...saved[n], off: true, t: now } } : saved;
 
 /* ---- what a recipe is ---- */
