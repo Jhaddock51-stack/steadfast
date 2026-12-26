@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const code = f => ts.transpileModule(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), { compilerOptions: { module: 'ESNext', target: 'ES2022' } }).outputText;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'steadfast-')), use = f => import(pathToFileURL(path.join(dir, f + '.mjs')).href);
-for (const f of ['body', 'colors', 'faith', 'food', 'journey', 'library', 'made', 'plan', 'recipes', 'reflect']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
+for (const f of ['body', 'colors', 'faith', 'food', 'journey', 'library', 'made', 'plan', 'recipes', 'reflect', 'rename']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
 const P = { ...await use('body'), ...await use('plan') }, R = await use('recipes');
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok  ' + name); };
 const plan = (x = {}) => ({ ...P.newPlan(new Date(2026, 11, 22)), why: 'both', flags: ['none'], start: '2027-01-04', sched: 'omad', open: '17:30', style: 'keto', likes: ['beef', 'pork', 'poultry', 'fish', 'shell'], caf: 'keep', habits: ['pray', 'water', 'read', 'walk', 'journal'], ...x });
@@ -86,6 +86,29 @@ ok('the look back tells the truth', () => {
   const arg = { log, habits: [{ k: 'water', n: 'Water' }, { k: 'pray', n: 'Pray' }], made: { '2027-01-05|Taco bowl': { r: 4, t: 1 }, '2026-12-01|Taco bowl': { r: 1, t: 1 } }, prayers, reads, weights: { '2027-01-01': { k: 90, t: 1 }, '2027-01-08': { k: 88.5, t: 1 }, '2027-01-09': { k: 0, t: 1 } }, from: '2027-01-04', to: '2027-01-10' }, l = J.lookBack(arg);
   assert.equal(l.days, 7); assert.equal(l.shown, 4); assert.deepEqual(l.best, { n: 'Pray', c: 2 }); assert.equal(l.people, 1); assert.deepEqual(l.answered, [{ n: 'Mom', how: 'She is home' }]); assert.equal(l.chapters, 3); assert.equal(l.meals, 1); assert.equal(l.stars, 4); assert.equal(l.kg, -1.5); assert.deepEqual(l.words.map(x => x.text), ['First words', 'The best day', 'Last words']);
   assert.deepEqual(J.lookRows(J.lookBack({ ...arg, log: {}, made: {}, prayers: {}, reads: {}, weights: {} })), [['Days you showed up', '0 of 7']]); assert.equal(J.lookBack({ ...arg, weights: { '2027-01-05': { k: 80, t: 1 } } }).kg, null);
+});
+const RN = await use('rename'), RR = await use('recipes');
+ok('a changed recipe is called what it is, and stays safe to cook', () => {
+  const swap = (n, o, i) => RR.original(n).items.filter(x => x[0] !== o).concat(i ? [[i, 4]] : []), name = (n, o, i) => RN.retitle(n, RR.original(n).items, swap(n, o, i));
+  for (const [n, o, i, want] of [['Tofu coconut curry', 'Firm tofu', 'Chicken thighs', 'Chicken coconut curry'], ['Tofu coconut curry', 'Firm tofu', '', 'Coconut curry'], ['Taco bowl', 'Ground beef', 'Ground turkey', 'Turkey taco bowl'], ['Salmon and asparagus', 'Asparagus', '', 'Salmon'], ['Fish tacos', 'Cod', 'Tilapia', 'Fish tacos'], ['Fish tacos', 'Cod', 'Shrimp', 'Shrimp tacos'], ['Chicken and chickpea tray bake', 'Chickpeas', 'White beans', 'Chicken and white bean tray bake'], ['Pork chops, apples and cabbage', 'Apples', '', 'Pork chops and cabbage']]) assert.equal(name(n, o, i), want);
+  const temp = f => ['Chicken breast', 'Chicken thighs', 'Chicken wings', 'Ground turkey'].includes(f) ? 165 : ['Ground beef', 'Ground pork', 'Ground lamb', 'Pork sausage'].includes(f) ? 160 : ['Salmon', 'Cod', 'Flank steak', 'Pork chops'].includes(f) ? 145 : 0, mains = ['Chicken breast', 'Chicken wings', 'Ground turkey', 'Ground beef', 'Pork sausage', 'Salmon', 'Flank steak', 'Pork chops', 'Firm tofu', 'Shrimp', 'Lentils', 'Eggs'];
+  let n = 0;
+  for (const r of RR.BUILT_IN) {
+    assert.equal(RN.retitle(r.n, r.items, r.items), r.n); assert.deepEqual(RN.resteps(r.steps, r.items, r.items), r.steps);
+    for (const [o] of r.items) for (const f of [...mains, 'Broccoli', 'Quinoa', 'Cheddar', '']) {
+      if (r.items.some(x => x[0] === f)) continue;
+      const to = r.items.filter(x => x[0] !== o).concat(f ? [[f, 4]] : []), t = RN.retitle(r.n, r.items, to), s = RN.resteps(r.steps, r.items, to).join(' '); n++;
+      assert.ok(t.length > 2 && t[0] === t[0].toUpperCase() && !/undefined|\u0001|\u0002|  |^and |^with | and$| with$|, ?$/i.test(t), `${r.n}: ${o} > ${f}: ${t}`); assert.ok(!/undefined|\u0001|\u0002/.test(s));
+      // A meat that comes in for another main always has its safe temperature in the steps
+      if (temp(f) === 165 && ['beef', 'pork', 'fish', 'tofu', 'shell', 'beans', 'eggs'].includes(F.META[o]?.[2]) && F.META[o]?.[0] !== 'B' && !/broth/.test(o)) assert.ok(s.includes('165°F'), `${r.n}: ${o} > ${f}: ${s}`);
+    }
+  }
+  assert.ok(n > 5000);
+  // Saved by the app before this: no name kept, the old steps. It follows by itself, and ratings stay with the first name.
+  const o = RR.original('Tofu coconut curry'), old = { [o.n]: { a: 15, total: 25, items: swap(o.n, 'Firm tofu', 'Chicken thighs'), pantry: o.pantry, steps: o.steps, own: false, since: '2026-12-26', t: 1 } }, r = RR.recipe(o.n, old);
+  assert.equal(r.n, o.n); assert.equal(RR.nameOf(r), 'Chicken coconut curry'); assert.ok(r.steps[0].includes('cubed chicken') && r.steps.at(-1).includes('165°F')); assert.equal(RR.called(old, o.n), 'Chicken coconut curry'); assert.equal(RR.called({}, 'Gone'), 'Gone');
+  const mine = RR.save(old, { ...r, title: 'Friday curry', named: true }, '2026-12-26'); assert.equal(RR.called(mine, o.n), 'Friday curry'); assert.equal(RR.called(RR.save(mine, { ...r, title: undefined, named: false }, '2026-12-26'), o.n), 'Chicken coconut curry'); assert.equal(RR.called(RR.remove(mine, o.n), o.n), o.n);
+  const s = state({}, { recipes: mine, swap: { '2027-01-05.0': o.n } }); assert.equal(P.momentAt(s, new Date(2027, 0, 5, 9)).meal, 'Friday curry'); assert.equal(J.readBackup(J.backupText(s, '2027-01-05')).data.recipes[o.n].title, 'Friday curry');
 });
 const CO = await use('colors');
 ok('every color set can be read, in light and dark', () => {

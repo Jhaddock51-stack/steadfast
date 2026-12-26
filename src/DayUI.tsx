@@ -6,6 +6,7 @@ import { Drop, Stars } from './FoodUI';
 import { gap, passageFor } from './journey';
 import { putLog, Times } from './JourneyUI';
 import { cooked, madeKey, mark } from './made';
+import { called, nameOf } from './recipes';
 import { add, diff, eats, everyday, fmt, habitsOf, isFood, iso, mealsFor, windowOf, type State } from './plan';
 import type { Kind } from './reflect';
 import { Reflection } from './ReflectUI';
@@ -35,8 +36,8 @@ export function DaySheet({ day: d, tab, open, s, set }: { day: string; tab?: Kin
           <H3>Reflection</H3><Reflection key={d} s={s} set={set} d={d} tab={tab} />
           <FaithDay s={s} d={d} />
           {made.length || plan.length ? <H3>{made.length + plan.length > 1 ? 'Meals' : 'Meal'}</H3> : null}
-          {made.map(x => <View key={x.key} style={{ borderBottomWidth: 1, borderColor: c.line, paddingVertical: 6 }}><View style={st.between}><T v="b" style={{ flex: 1 }}>{x.name}</T><Drop x={x} set={set} /></View><Stars x={x} set={set} /></View>)}
-          {plan.map(m => <View key={m.id} style={[st.between, { borderBottomWidth: 1, borderColor: c.line, paddingVertical: 10 }]}><View style={{ flex: 1 }}><T v="b">{m.n}</T><T v="s" dim>On the plan, not marked as made</T></View><Btn quiet label="I made this" onPress={() => set(o => ({ ...o, made: mark(o.made, madeKey(d, m.n), 0) }))} /></View>)}
+          {made.map(x => <View key={x.key} style={{ borderBottomWidth: 1, borderColor: c.line, paddingVertical: 6 }}><View style={st.between}><T v="b" style={{ flex: 1 }}>{called(s.recipes, x.name)}</T><Drop x={x} set={set} /></View><Stars x={x} set={set} /></View>)}
+          {plan.map(m => <View key={m.id} style={[st.between, { borderBottomWidth: 1, borderColor: c.line, paddingVertical: 10 }]}><View style={{ flex: 1 }}><T v="b">{nameOf(m)}</T><T v="s" dim>On the plan, not marked as made</T></View><Btn quiet label="I made this" onPress={() => set(o => ({ ...o, made: mark(o.made, madeKey(d, m.n), 0) }))} /></View>)}
           {kg ? <><H3>Weight</H3><T>{showKg(kg, p.body!.unit)}</T></> : null}
         </ScrollView>
       </View>
