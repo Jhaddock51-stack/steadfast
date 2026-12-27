@@ -6,7 +6,7 @@ import { BodyForm } from './BodyUI';
 import { ashWednesday, DAYS, daysText, DISCIPLINES, flipDay, GROUPS, LENT, ownKey, PRESETS, startWhen, type Preset } from './disciplines';
 import { tap } from './phone';
 import { Pick } from './Pick';
-import { add, ALLERGY, clock, COOK, everyday, FLAGS, fitOpen, fmt, GIVE, isFood, iso, kind, limited, matching, maxDays, newPlan, PROT, SCHED, STYLE, windowOf, type Plan, type Sched, type Style } from './plan';
+import { add, ALLERGY, clock, COOK, everyday, FLAGS, fitOpen, fmt, GIVE, HABITS, isFood, iso, kind, limited, matching, maxDays, newPlan, PROT, SCHED, STYLE, windowOf, type Plan, type Sched, type Style } from './plan';
 import { Btn, Chip, Note, Option, st, T, useTheme } from './ui';
 import { Summary } from './screens';
 
@@ -21,7 +21,7 @@ const stepsOf = (p: Plan): Step[] => {
 const flip = (a: string[], v: string) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
 
 export function Setup({ from, canCancel, onCancel, onSave, at }: { from: Plan; at?: 'body' | 'safe' | 'type';  canCancel: boolean; onCancel: () => void; onSave: (p: Plan) => void }) {
-  const c = useTheme(), inset = useSafeAreaInsets(), [p, setP] = useState(from), [base] = useState(() => (at ? Math.max(0, stepsOf(from).indexOf(at)) : 0)), [i, setI] = useState(base), [dayOf, setDayOf] = useState(''), [own, setOwn] = useState(''), [bd, setBd] = useState(draftOf(from.body)), [days, setDays] = useState(String(from.days)), scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const c = useTheme(), inset = useSafeAreaInsets(), [p, setP] = useState<Plan>(() => ({ ...from, habits: from.habits.filter(h => HABITS[h]) })), [base] = useState(() => (at ? Math.max(0, stepsOf(from).indexOf(at)) : 0)), [i, setI] = useState(base), [dayOf, setDayOf] = useState(''), [own, setOwn] = useState(''), [bd, setBd] = useState(draftOf(from.body)), [days, setDays] = useState(String(from.days)), scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const set = (x: Partial<Plan>) => setP(o => ({ ...o, ...x }));
   const steps = stepsOf(p), step = steps[Math.min(i, steps.length - 1)], n = matching({ ...p, cook: 0 }).length, today = iso(new Date()), read = readDraft(bd);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [i]);

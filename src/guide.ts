@@ -56,9 +56,7 @@ export function guide(g: GuideIn): Guide {
     thanks: ['Name one from today that you’d usually miss.', 'Say them out loud at dinner.', 'Thank one of the people on your list.'],
     worship: ['Set out what you need the night before.', 'Go in asking who you could encourage.'],
     group: ['Send a message now, so it’s on the calendar.', 'Ask one real question, and listen to the answer.'],
-    serve: ['Small counts. Ask one person what would help today.', 'Do one thing nobody will notice.'],
     offer: ['Decide the amount before the moment comes.', 'Time and attention count too.'],
-    sabbath: ['Finish what you can the day before.', 'Pick one thing you won’t do today, and one you’ll enjoy.', 'Leave work messages for tomorrow.'],
     give: ['Decide now what you’ll do when the urge comes.', 'Put your phone in another room for an hour.'] };
   // Food fasts that are on hold, and fasts without food, never push exercise. Eating has its own line above.
   const rows = g.habits.map((h, i) => { const ds = (h.k === 'give' ? inPlan : seen).filter(d => !g.due || g.due(h.k, d)), n = ds.filter(d => g.log[d]?.h?.[h.k]).length; return { ...h, i, n, of: ds.length, rate: ds.length >= 3 ? n / ds.length : 1, now: !!g.log[g.today]?.h?.[h.k] }; }).filter(h => h.k !== 'ate' && (g.walks || h.k !== 'walk'));

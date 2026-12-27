@@ -1,6 +1,6 @@
 # Take Up Daily: Pray & Fast
 
-A Christian habit and discipline app for iPhone: prayer list, Bible reading, Scripture memory, worship, Sabbath and more on the days you choose, and fasting with a live countdown, ready-made fasts, passages, meals and groceries. Three widgets and a Lock Screen countdown. Everything stays on the phone.
+A Christian habit and discipline app for iPhone: prayer list, Bible reading, Scripture memory, worship and more on the days you choose, and fasting with a live countdown, ready-made fasts, passages, meals and groceries. Three widgets and a Lock Screen countdown. Everything stays on the phone.
 
 It was called Steadfast. The IDs, the storage key and the backup marker keep that name, so nobody loses anything.
 
