@@ -9,13 +9,13 @@ import { pickFile, shareFile } from './files';
 import { hasLive, tap } from './phone';
 import { backupName, backupText, readBackup } from './journey';
 import { Eating, Focus, Help, LookBack } from './JourneyUI';
-import { FaithLine, faithLines } from './FaithUI';
+import { FaithLine, faithLines, Urge } from './FaithUI';
 import { VerseLine } from './VerseUI';
 import { Guidelines, Week } from './GuideUI';
 import { MealsProgress } from './FoodUI';
 import { MealCard, MealSheet, type Look } from './MealsUI';
 import { Pick } from './Pick';
-import { add, ALLERGY, ateOn, clock, dayDate, diff, doneCount, dueOn, eats, everyday, fmt, habitsOf, inviteText, isFood, iso, level, mins, momentAt, presetName, progressDays, remKinds, SCHED, span, stage, streak, STYLE, toEveryday, weekOf, windowOf, type Plan, type Reminders, type State } from './plan';
+import { add, ALLERGY, ateOn, clock, dayDate, diff, doneCount, dueOn, eats, everyday, fmt, habitsOf, inviteText, isFood, iso, level, mins, momentAt, presetName, progressDays, remKinds, SCHED, span, stage, streak, STYLE, toEveryday, urgeOn, weekOf, windowOf, type Plan, type Reminders, type State } from './plan';
 import { Journal, Reflection } from './ReflectUI';
 import { Btn, Note, Ring, Row, st, T, useTheme } from './ui';
 
@@ -24,7 +24,7 @@ const H2 = ({ children }: { children: string }) => <T v="h2" style={{ marginTop:
 function Page({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) { const c = useTheme(), i = useSafeAreaInsets(); return <ScrollView style={{ backgroundColor: c.bg }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 20, paddingTop: i.top + 18, paddingBottom: 40 }}><T v="h1">{title}</T>{sub ? <T dim style={{ marginTop: 4 }}>{sub}</T> : null}{children}</ScrollView>; }
 export const setTick = (set: Set, d: string, k: string) => set(s => ({ ...s, log: { ...s.log, [d]: { ...s.log[d], h: { ...s.log[d]?.h, [k]: !s.log[d]?.h?.[k] } } } }));
 
-export function Today({ s, set, now, next, toRest, plan, addMeals }: { s: State; set: Set; now: Date; next: () => void; toRest: () => void; plan: () => void; addMeals: () => void }) {
+export function Today({ s, set, now, next, toRest, plan, addMeals, ask }: { ask: number; s: State; set: Set; now: Date; next: () => void; toRest: () => void; plan: () => void; addMeals: () => void }) {
   const [meal, peek] = useState<Look | null>(null), [back, look] = useState<string | null>(null), c = useTheme(), inset = useSafeAreaInsets(), p = s.plan!, t = iso(now), sg = stage(p, t), i = diff(p.start, t), m = momentAt(s, now), daily = everyday(p), food = isFood(p), w = windowOf(p), ate = ateOn(s, t), log = s.log[t] || {}, light = food && tooLight(p.body, s.weights), fin = m.phase === 'done', more = faithLines(s).filter(k => !p.habits.includes(k));
   const big = m.end ? span(m.end - now.getTime()) : m.phase === 'prep' ? String(-i) : m.phase === 'done' ? 'Done' : daily ? m.big : m.phase === 'rest' ? String(i + 1) : m.big;
   const label = { none: '', prep: -i === 1 ? 'day until day 1' : 'days until day 1', fast: 'until you eat', eat: 'left to eat', paused: tooLight(p.body, s.weights) ? 'Eat regular meals' : 'Fasting resumes tomorrow', done: `${p.days} days complete`, rest: `of ${p.days} days` }[m.phase];
@@ -54,6 +54,7 @@ export function Today({ s, set, now, next, toRest, plan, addMeals }: { s: State;
           <H2>What’s next</H2><T>{food && p.sched === 'omad' ? 'A good next step is two meals a day, which makes it easier to eat enough. If you plan to stay on this way of eating, ask your doctor about routine blood work, including cholesterol.' : 'Keep the disciplines that helped, or plan another fast.'}</T>
           {food ? <T style={{ marginTop: 10 }}>Bring back other foods gradually over a few days.</T> : null}{sg === 'done' ? <><Btn label="Keep my disciplines going" onPress={() => set(o => ({ ...o, plan: toEveryday(o.plan!, t) }))} style={{ marginTop: 16 }} /><Btn quiet label="Plan another fast" onPress={next} style={{ marginTop: 10 }} /></> : null}</> : null}
         {light && sg !== 'done' ? <Note><T v="b">Your fast is on hold.</T><T style={{ fontSize: 15 }}>Your weight is below the healthy range for your height. Eat regular meals and talk with a doctor. You can keep going with a fast that isn't about food.</T><Btn label="Switch to a non-food fast" onPress={toRest} style={{ marginTop: 8 }} /></Note> : null}
+        {sg === 'on' && !light && urgeOn(s, now) ? <Urge key={t} s={s} set={set} now={now} ask={ask} /> : null}
         {food && sg === 'on' && !light ? <Eating s={s} set={set} now={now} /> : null}
         {order.map(k => <View key={k}>{parts[k]}</View>)}
         <Btn quiet label="Look back at past days" onPress={() => look(add(t, -1))} style={{ marginTop: 12, alignSelf: 'flex-start' }} />{back ? <DaySheet day={back} open={look} s={s} set={set} /> : null}{meal ? <MealSheet look={meal} open={peek} s={s} set={set} now={now} /> : null}
@@ -107,7 +108,7 @@ export function PlanTab({ s, set, now, alerts, onAlerts, onEdit, onFast, onWipe,
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: c.card, marginTop: 18 }}>{MODES.map(([k, n]) => { const on = s.look.mode === k; return <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { tap(); set(o => ({ ...o, look: { ...o.look, mode: k } })); }} style={{ flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.main : undefined }}><T v="b" color={on ? '#FFF' : c.ink}>{n}</T></Pressable>; })}</View>
       {stage(p, iso(now)) === 'done' ? null : <><H2>Reminders</H2>
         <View style={[st.between, { minHeight: 52 }]}><T v="b" style={{ flex: 1 }}>Send me reminders</T><Switch accessibilityLabel="Send me reminders" value={on} onValueChange={onAlerts} trackColor={{ true: c.main }} /></View>
-        {on ? remKinds(p).map(r => <View key={r.k} style={[st.between, { minHeight: 56, borderTopWidth: 1, borderColor: c.line }]}><View style={{ flex: 1 }}><T>{r.n}</T>{r.t ? null : <T v="s" dim>{clock(r.at!)}</T>}</View>{r.t && s.rem[r.k] ? <Pick mode="time" label={r.n + ' time'} value={s.rem[r.t]} onChange={v => rem({ [r.t!]: v })} /> : null}<Switch accessibilityLabel={r.n} value={s.rem[r.k]} onValueChange={v => rem({ [r.k]: v })} trackColor={{ true: c.main }} /></View>) : null}</>}
+        {on ? remKinds(p).map(r => <View key={r.k} style={[st.between, { minHeight: 56, borderTopWidth: 1, borderColor: c.line }]}><View style={{ flex: 1 }}><T>{r.n}</T>{r.t ? null : <T v="s" dim>{clock(r.at!)}</T>}</View>{r.t && s.rem[r.k] ? <Pick mode="time" label={r.n + ' time'} value={s.rem[r.t]!} onChange={v => rem({ [r.t!]: v })} /> : null}<Switch accessibilityLabel={r.n} value={!!s.rem[r.k]} onValueChange={v => rem({ [r.k]: v })} trackColor={{ true: c.main }} /></View>) : null}</>}
       {hasLive && isFood(p) && stage(p, iso(now)) !== 'done' ? <><H2>Live countdown</H2><View style={[st.between, { minHeight: 52 }]}><T v="b" style={{ flex: 1 }}>Show it on my Lock Screen</T><Switch accessibilityLabel="Show the live countdown on my Lock Screen" value={s.rem.live !== false} onValueChange={v => rem({ live: v })} trackColor={{ true: c.main }} /></View><T v="s" dim>It also shows in the Dynamic Island. iPhone runs these for up to 8 hours, so open the app in the last 8 hours before you eat, and it starts by itself. The Countdown widget runs all day.</T></> : null}
       <H2>Don’t do it alone</H2><T>Ask someone to pray for you or to join you. The message holds your dates, never what you’re praying for.</T><Btn quiet label="Ask someone" onPress={() => { Share.share({ message: inviteText(p, iso(now)) }).catch(() => {}); }} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
       <H2>Your data</H2><T>Everything is on this iPhone only. Save a copy now and then, and use it to get everything back on a new phone. The file holds your journal, prayers and weight, so keep it somewhere private.</T>

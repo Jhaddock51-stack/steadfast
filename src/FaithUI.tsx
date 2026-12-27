@@ -1,11 +1,11 @@
 // The prayer list and the reading log. They live in the "Pray" and "Read" lines of the checklist, with a full sheet behind each.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { dayTitle } from './DayUI';
-import { answered, book, BOOKS, change, chaptersRead, lastPrayed, linkOf, logRead, newPrayer, nextUp, often, passageCount, pickChapter, prayedOn, prayFor, praying, readCounts, readList, readOn, refOf, unread, VERSIONS, type Passage } from './faith';
+import { answered, book, BOOKS, change, chaptersRead, lastPrayed, linkOf, logRead, newPrayer, nextUp, often, passageCount, pickChapter, prayedOn, prayFor, praying, timesText, whoNext, readCounts, readList, readOn, refOf, unread, VERSIONS, type Passage } from './faith';
 import { tap } from './phone';
-import { HABITS, iso, type State } from './plan';
+import { HABITS, hm, isFood, iso, urgeName, whenText, type State } from './plan';
 import { Btn, Chip, Note, st, T, Tick, useTheme } from './ui';
 
 type Set = (f: (s: State) => State) => void;
@@ -18,9 +18,9 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
     <View style={[st.between, { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10 }]}><T v="h1" style={{ flex: 1, fontSize: 26, lineHeight: 32 }}>{title}</T><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.card }}><T v="b">✕</T></Pressable></View>
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}>{children}</ScrollView></View></Modal>;
 }
-export function Entry({ label, hint, add, onAdd }: { label: string; hint: string; add: string; onAdd: (v: string) => void }) {
+export function Entry({ label, hint, add, onAdd, card }: { card?: boolean; label: string; hint: string; add: string; onAdd: (v: string) => void }) {
   const c = useTheme(), [v, say] = useState(''), go = () => { if (v.trim()) { tap(); onAdd(v); say(''); } };
-  return <View style={{ flexDirection: 'row', gap: 10 }}><TextInput accessibilityLabel={label} placeholder={hint} placeholderTextColor={c.dim} maxLength={200} value={v} onChangeText={say} onSubmitEditing={go} submitBehavior="submit" returnKeyType="done" style={{ flex: 1, minWidth: 0, minHeight: 52, borderRadius: 14, paddingHorizontal: 14, fontSize: 16, backgroundColor: c.card, color: c.ink }} /><Btn label={add} disabled={!v.trim()} onPress={go} /></View>;
+  return <View style={{ flexDirection: 'row', gap: 10 }}><TextInput accessibilityLabel={label} placeholder={hint} placeholderTextColor={c.dim} maxLength={200} value={v} onChangeText={say} onSubmitEditing={go} submitBehavior="submit" returnKeyType="done" style={{ flex: 1, minWidth: 0, minHeight: 52, borderRadius: 14, paddingHorizontal: 14, fontSize: 16, backgroundColor: card ? c.bg : c.card, color: c.ink }} /><Btn label={add} disabled={!v.trim()} onPress={go} /></View>;
 }
 
 // Offered when praying or reading is not a daily goal yet
@@ -84,8 +84,22 @@ export function FaithLine({ k, s, set, now }: { k: 'pray' | 'read'; s: State; se
       : <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}><Btn label={`Open ${refOf(p)}`} onPress={() => { set(o => ({ ...o, reading: { ...p, d: t } })); Linking.openURL(linkOf(p, s.bible)).catch(() => {}); }} /><Btn quiet label="I read this" onPress={log} /></View><Quiet label="Choose another passage" onPress={() => see(true)} /></>}</View> : null}
     {sheet ? pray ? <PrayerSheet s={s} set={set} t={t} close={() => see(false)} /> : <ReadSheet s={s} set={set} t={t} close={() => see(false)} /> : null}</View>;
 }
+// "I'm hungry": one person to pray for, right now. The one who has waited longest comes first.
+export function Urge({ s, set, now, ask }: { s: State; set: Set; now: Date; ask: number }) {
+  const c = useTheme(), p = s.plan!, t = iso(now), food = isFood(p), [open, show] = useState(ask > 0), [skip, pass] = useState(0), [last, keep] = useState<{ id?: string; was: boolean; ticked: boolean } | null>(null), pangs = s.log[t]?.u || [], n = pangs.length, who = whoNext(s.prayers, pangs, t, skip), many = praying(s.prayers, t).length;
+  useEffect(() => { if (ask) { show(true); pass(0); } }, [ask]);
+  const done = () => { const id = who?.id, at = new Date(); keep({ id, was: !!who?.on.includes(t), ticked: !!s.log[t]?.h?.pray }); show(false); pass(0); set(o => { const y = tick(o, t, 'pray'); return { ...y, prayers: id && !y.prayers[id].on.includes(t) ? prayFor(y.prayers, id, t) : y.prayers, log: { ...y.log, [t]: { ...y.log[t], u: [...(y.log[t]?.u || []), { t: hm(at.getHours() * 60 + at.getMinutes()), ...(id ? { id } : {}) }] } } }; }); };
+  const undo = () => { const x = last; keep(null); if (x) set(o => ({ ...o, prayers: x.id && !x.was && o.prayers[x.id]?.on.includes(t) ? prayFor(o.prayers, x.id, t) : o.prayers, log: { ...o.log, [t]: { ...o.log[t], ...(x.ticked || !o.log[t]?.h ? {} : { h: { ...o.log[t].h, pray: false } }), u: (o.log[t]?.u || []).slice(0, -1) } } })); };
+  if (!open) return <View style={{ marginTop: 20 }}><Btn label={urgeName(p)} onPress={() => { keep(null); show(true); }} />{n ? <View style={[st.between, { minHeight: 44 }]}><T dim>{`Prayed ${timesText(n)} today ${whenText(p)}`}</T>{last ? <Quiet label="Undo" onPress={undo} /> : null}</View> : null}</View>;
+  return <View style={[st.card, { backgroundColor: c.card, marginTop: 20, marginBottom: 0 }]}>
+    {who || p.aim ? <><T dim>Pray for</T><T v="h2" style={{ fontSize: 26, lineHeight: 32 }}>{who ? who.n : p.aim!}</T>{who?.note ? <T style={{ marginTop: 4 }}>{who.note}</T> : null}{who ? <T v="s" dim style={{ marginTop: 4 }}>{lastPrayed(who, t)}</T> : null}</> : <T v="h2">Who can you pray for right now?</T>}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>{who || p.aim ? <Btn label="I prayed" onPress={done} /> : null}{many > 1 ? <Btn quiet label="Someone else" style={{ backgroundColor: c.bg }} onPress={() => pass(skip + 1)} /> : null}</View>
+    {many ? null : <View style={{ marginTop: 14, gap: 8 }}>{p.aim ? <T v="s" dim>Or add someone to your prayer list</T> : null}<Entry card label="Who to pray for" hint="A person or a need" add="Add" onAdd={v => set(o => ({ ...o, prayers: newPrayer(o.prayers, v, t) }))} /></View>}
+    <View style={[st.between, { marginTop: 6 }]}><T v="s" dim style={{ flex: 1 }}>{food ? 'Faint or shaky? Don’t push through. Eat.' : ''}</T><Quiet label="Close" onPress={() => show(false)} /></View></View>;
+}
 // What a past day held
 export function FaithDay({ s, d }: { s: State; d: string }) {
   const r = readOn(s.reads, d), p = prayedOn(s.prayers, d);
-  return <>{r.length ? <><H3>Read</H3><T>{r.map(x => x.ref).join(', ')}</T></> : null}{p.length ? <><H3>Prayed for</H3><T>{p.map(x => x.n).join(', ')}</T></> : null}</>;
+  const u = s.log[d]?.u?.length || 0;
+  return <>{u ? <><H3>{'Prayed ' + whenText(s.plan!)}</H3><T>{timesText(u).replace(/^./, x => x.toUpperCase())}</T></> : null}{r.length ? <><H3>Read</H3><T>{r.map(x => x.ref).join(', ')}</T></> : null}{p.length ? <><H3>Prayed for</H3><T>{p.map(x => x.n).join(', ')}</T></> : null}</>;
 }

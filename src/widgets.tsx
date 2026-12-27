@@ -1,7 +1,7 @@
-import { Button, Circle, Gauge, HStack, Image, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { AccessoryWidgetBackground, Button, Gauge, HStack, Image, ProgressView, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import { accessibilityLabel, activityBackgroundTint, buttonStyle, containerBackground, font, foregroundStyle, frame, gaugeStyle, labelsHidden, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding, scaleEffect, strikethrough, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, createWidget, type LiveActivityEnvironment, type WidgetEnvironment } from 'expo-widgets';
-import type { ChecklistProps, CountdownProps, LiveProps, PassageProps } from './plan';
+import type { ChecklistProps, CountdownProps, LiveProps, PassageProps, UrgeProps } from './plan';
 
 // A widget runs apart from the app: everything it needs stands inside its function or comes in as props.
 
@@ -118,6 +118,28 @@ const PassageView = (p: PassageProps, env: WidgetEnvironment) => {
     </VStack>
   );
 };
+
+// A button and nothing else: tapping it opens the app on one person to pray for. No name is shown here, because others can see a Home Screen.
+const UrgeView = (p: UrgeProps, env: WidgetEnvironment) => {
+  'widget';
+  const f = env.widgetFamily, white = '#FFFFFF', link = widgetURL('steadfast://hungry');
+  if (f === 'accessoryInline') return <Text modifiers={[containerBackground('#00000000', 'widget'), link]}>{p.big}</Text>;
+  if (f === 'accessoryCircular') return <ZStack modifiers={[containerBackground('#00000000', 'widget'), link, accessibilityLabel(p.big)]}><AccessoryWidgetBackground /><Text modifiers={[font({ size: 15, weight: 'bold' }), lineLimit(1), minimumScaleFactor(0.7)]}>Pray</Text></ZStack>;
+  if (f === 'accessoryRectangular') return (
+    <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget'), link]}>
+      <Text modifiers={[font({ size: 20, weight: 'bold' }), lineLimit(1), minimumScaleFactor(0.7)]}>{p.big}</Text>
+      <Text modifiers={[font({ size: 13 }), lineLimit(1), minimumScaleFactor(0.8)]}>{p.line}</Text>
+    </VStack>
+  );
+  return (
+    <VStack alignment="leading" spacing={4} modifiers={[containerBackground(p.main || '#1D46E8', 'widget'), link]}>
+      <Spacer />
+      <Text modifiers={[font({ size: 26, weight: 'heavy' }), foregroundStyle(white), lineLimit(2), minimumScaleFactor(0.7), multilineTextAlignment('leading')]}>{p.big}</Text>
+      <Text modifiers={[font({ size: 14, weight: 'medium' }), foregroundStyle('#FFFFFFD9'), lineLimit(2), minimumScaleFactor(0.85), multilineTextAlignment('leading')]}>{p.line}</Text>
+    </VStack>
+  );
+};
+export const Urge = createWidget<UrgeProps>('Urge', UrgeView, { big: 'I’m hungry', line: 'Tap to pray for someone' });
 
 // The running fast on the Lock Screen and in the Dynamic Island. iOS keeps the clock going by itself, and isStale says that the time is up.
 const LiveView = (p: LiveProps, env: LiveActivityEnvironment) => {

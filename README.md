@@ -1,6 +1,6 @@
 # Take Up Daily: Pray & Fast
 
-A Christian habit and discipline app for iPhone: prayer list, Bible reading, Scripture memory, worship and more on the days you choose, and fasting with a live countdown, ready-made fasts, passages, meals and groceries. Three widgets and a Lock Screen countdown. Everything stays on the phone.
+A Christian habit and discipline app for iPhone: prayer list, Bible reading, Scripture memory, worship and more on the days you choose, and fasting with a live countdown, ready-made fasts, passages, meals and groceries. An “I’m hungry” button that brings up one person to pray for. Four widgets and a Lock Screen countdown. Everything stays on the phone.
 
 It was called Steadfast. The IDs, the storage key and the backup marker keep that name, so nobody loses anything.
 
@@ -17,7 +17,7 @@ For each later version, open the same `.cmd` file again.
 - `src/plan.ts`: every rule (who may fast, times, meals, reminders, widget timelines). No UI. `npm test` checks it.
 - `src/body.ts`: height, weight, targets, portions and the weight trend. The web version embeds this same file.
 - `src/disciplines.ts`: the disciplines, their days of the week, and the ready-made fasts. `src/verses.ts`: Scripture memory (King James Version and World English Bible, both public domain).
-- `src/widgets.tsx`: the three widgets and the Lock Screen countdown. A widget function can use only what is inside it or in its props.
+- `src/widgets.tsx`: the four widgets and the Lock Screen countdown. A widget function can use only what is inside it or in its props.
 - `src/phone.ts`: alerts and widgets. `src/phone.web.ts` is a stand-in for the browser preview (`npx expo start --web`).
 - Ticks made on the Checklist widget are saved in the widget's timeline. `harvest()` moves them into the app's log. Always read them before drawing the widget again.
 - Expo Go cannot run this app, because it has widgets.

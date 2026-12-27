@@ -2,8 +2,8 @@ import { AppState } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import { addUserInteractionListener } from 'expo-widgets';
-import { checklistEntries, countdownEntries, liveNow, notesFor, passageEntries, type ChecklistProps, type State } from './plan';
-import { Checklist, Countdown, LiveFast, Passage } from './widgets';
+import { checklistEntries, countdownEntries, liveNow, notesFor, passageEntries, urgeEntries, type ChecklistProps, type State } from './plan';
+import { Checklist, Countdown, LiveFast, Passage, Urge } from './widgets';
 
 // Everything that touches the iPhone itself: alerts, widgets, the tap feel.
 
@@ -39,7 +39,7 @@ export async function widgetEntries(): Promise<{ props: Partial<ChecklistProps> 
   try { return await Checklist.getTimeline(); } catch (e) { console.warn('Could not read the widget', e); return []; }
 }
 export function drawWidgets(s: State) {
-  try { Countdown.updateTimeline(countdownEntries(s)); Checklist.updateTimeline(checklistEntries(s)); Passage.updateTimeline(passageEntries(s)); } catch (e) { console.warn('Could not draw the widgets', e); }
+  try { Countdown.updateTimeline(countdownEntries(s)); Checklist.updateTimeline(checklistEntries(s)); Passage.updateTimeline(passageEntries(s)); Urge.updateTimeline(urgeEntries(s)); } catch (e) { console.warn('Could not draw the widgets', e); }
 }
 // The live countdown. An app may only start one while it is open, so each time it comes to the front the running one is brought up to date.
 export const hasLive = true;

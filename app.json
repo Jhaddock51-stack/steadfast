@@ -98,6 +98,20 @@
                 ]
               },
               "android": null
+            },
+            {
+              "name": "Urge",
+              "displayName": "I’m hungry",
+              "description": "Tap it when hunger hits, and pray for one person",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              },
+              "android": null
             }
           ]
         }

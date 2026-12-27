@@ -22,6 +22,14 @@ export const lastPrayed = (p: Prayer, today: string) => { if (p.on.includes(toda
 // The one that has waited longest, when that is 4 days or more
 export const waiting = (x: Prayers, today: string) => { const p = praying(x, today).find(y => !y.on.includes(today)); if (!p) return null; const n = days(lastBefore(p, today) || p.d, today); return n >= 4 ? { n: p.n, days: n } : null; };
 
+/* ---- when hunger hits, or another urge ---- */
+export type Pang = { t: string; id?: string }; // t: the time, "12:05". id: who was prayed for
+// Who comes next: those not prayed for today, longest wait first, then the rest in turn. skip: how often "Someone else" was tapped
+export const whoNext = (x: Prayers, pangs: Pang[] | undefined, today: string, skip = 0) => { const l = praying(x, today), fresh = l.filter(p => !p.on.includes(today)), times = (id: string) => (pangs || []).filter(u => u.id === id).length, all = [...fresh, ...l.filter(p => p.on.includes(today)).sort((a, b) => times(a.id) - times(b.id))]; return all.length ? all[skip % all.length] : null; };
+// Who the lunch reminder names, some days ahead. A new one each day.
+export const whoOn = (x: Prayers, today: string, ahead: number) => { const l = praying(x, today), fresh = l.filter(p => !p.on.includes(today)), all = [...fresh, ...l.filter(p => p.on.includes(today))]; return all.length ? all[ahead % all.length] : null; };
+export const timesText = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+
 /* ---- reading ---- */
 // code, name, chapters. The codes are the ones in the Bible app's links.
 export const BOOKS: [string, string, number][] = 'GEN Genesis 50|EXO Exodus 40|LEV Leviticus 27|NUM Numbers 36|DEU Deuteronomy 34|JOS Joshua 24|JDG Judges 21|RUT Ruth 4|1SA 1 Samuel 31|2SA 2 Samuel 24|1KI 1 Kings 22|2KI 2 Kings 25|1CH 1 Chronicles 29|2CH 2 Chronicles 36|EZR Ezra 10|NEH Nehemiah 13|EST Esther 10|JOB Job 42|PSA Psalms 150|PRO Proverbs 31|ECC Ecclesiastes 12|SNG Song of Songs 8|ISA Isaiah 66|JER Jeremiah 52|LAM Lamentations 5|EZK Ezekiel 48|DAN Daniel 12|HOS Hosea 14|JOL Joel 3|AMO Amos 9|OBA Obadiah 1|JON Jonah 4|MIC Micah 7|NAM Nahum 3|HAB Habakkuk 3|ZEP Zephaniah 3|HAG Haggai 2|ZEC Zechariah 14|MAL Malachi 4|MAT Matthew 28|MRK Mark 16|LUK Luke 24|JHN John 21|ACT Acts 28|ROM Romans 16|1CO 1 Corinthians 16|2CO 2 Corinthians 13|GAL Galatians 6|EPH Ephesians 6|PHP Philippians 4|COL Colossians 4|1TH 1 Thessalonians 5|2TH 2 Thessalonians 3|1TI 1 Timothy 6|2TI 2 Timothy 4|TIT Titus 3|PHM Philemon 1|HEB Hebrews 13|JAS James 5|1PE 1 Peter 5|2PE 2 Peter 3|1JN 1 John 5|2JN 2 John 1|3JN 3 John 1|JUD Jude 1|REV Revelation 22'.split('|').map(x => { const w = x.split(' '); return [w[0], w.slice(1, -1).join(' '), +w.at(-1)!]; });
