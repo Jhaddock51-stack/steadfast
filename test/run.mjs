@@ -291,7 +291,7 @@ ok('ticks from the widget reach the app, and the app wins nothing back', () => {
 ok('reminders', () => {
   const s = state(), all = P.notesFor(s, at('2026-12-22')); assert.equal(all.length, 60); assert.equal(all[0].title, 'Your fast starts tomorrow'); assert.equal(all[59].title, 'Open Take Up Daily'); assert.ok(all.every((x, k) => !k || x.at >= all[k - 1].at));
   const day = l => P.notesFor({ ...s, log: { '2027-01-05': l } }, at('2027-01-05')).filter(x => P.iso(x.at) === '2027-01-05').map(x => x.title);
-  assert.equal(day({}).length, 5); assert.ok(!day({ h: { ate: true } }).includes('You can eat now')); assert.ok(!day({ stop: true }).includes('30 minutes left to eat')); assert.ok(!day({ h: { pray: true, caf: true } }).includes('Time to pray'));
+  assert.equal(day({}).length, 6); assert.ok(!day({ h: { ate: true } }).includes('You can eat now')); assert.ok(!day({ stop: true }).includes('30 minutes left to eat')); assert.ok(!day({ h: { pray: true, caf: true } }).includes('Time to pray'));
   assert.equal(P.notesFor(s, at('2027-01-25')).length, 0); assert.equal(P.notesFor({ ...s, rem: { ...s.rem, on: false } }, at('2027-01-05')).length, 0);
 });
 const draft = x => ({ ...P.draftOf(null), ft: '5', inch: '10', lb: '200', age: '31', sex: 'm', act: 'mid', goal: 'lose', ...x });
@@ -365,5 +365,19 @@ ok('Scripture memory', () => {
 ok('the live countdown', () => {
   const s = state(), l = P.liveNow(s, at('2027-01-05', 12)); assert.equal(l.phase, 'fast'); assert.equal(l.end, at('2027-01-05', 17, 30).getTime()); assert.equal(l.day, 'Day 2 of 21'); storable(l);
   assert.equal(P.liveNow(s, at('2027-01-05', 8)), null); assert.ok(P.liveNow(s, at('2027-01-05', 9, 30))); assert.equal(P.liveNow(s, at('2027-01-05', 18)).phase, 'eat'); assert.equal(P.liveNow({ ...s, rem: { ...s.rem, live: false } }, at('2027-01-05', 12)), null); assert.equal(P.liveNow({ ...s, log: { '2027-01-05': { stop: true } } }, at('2027-01-05', 12)), null); assert.equal(P.liveNow(P.blank()), null); assert.equal(P.liveNow(s, at('2027-01-02', 12)), null);
+});
+const Fa = await use('faith');
+ok('hunger, and the usual lunch time, lead to prayer', () => {
+  let x = {}; for (const [i, [n, on]] of [['Mike', ['2026-12-30']], ['Mom', ['2027-01-04']], ['Dad', ['2027-01-02']]].entries()) { x = Fa.newPrayer(x, n, '2026-12-01', 1000 + i); x = Fa.change(x, Object.keys(x)[i], { on }, 1000 + i); }
+  const t = '2027-01-05', ids = Object.keys(x), who = (p, s) => Fa.whoNext(x, p, t, s)?.n; assert.equal(who([]), 'Mike'); assert.equal(who([], 1), 'Dad'); assert.equal(who([], 3), 'Mike'); assert.equal(Fa.whoNext({}, [], t), null);
+  x = Fa.prayFor(x, ids[0], t); assert.equal(who([{ t: '12:00', id: ids[0] }]), 'Dad'); x = Fa.prayFor(Fa.prayFor(x, ids[1], t), ids[2], t); assert.notEqual(who([{ t: '12:00', id: ids[0] }]), 'Mike'); // everyone prayed for: those with the fewest turns
+  const s = state({}, { prayers: x }), n = P.notesFor(s, at('2027-01-05', 9)).filter(y => y.body.startsWith('You’d usually')); assert.equal(n[0].at.getHours() * 60 + n[0].at.getMinutes(), 735); assert.equal(new Set(n.slice(0, 3).map(y => y.title)).size, 3); assert.ok(n.every(y => y.title.startsWith('Pray for ')));
+  const lunch = (st, now = at('2027-01-05', 9)) => P.notesFor(st, now).filter(y => y.body.startsWith('You’d usually') && P.iso(y.at) === t); assert.equal(lunch(state())[0].title, 'Pray at lunch time');
+  assert.equal(lunch({ ...s, log: { [t]: { stop: true, e: '10:00' } } }).length, 0); assert.equal(lunch({ ...s, rem: { ...s.rem, lunch: false } }).length, 0); assert.equal(lunch(state({ sched: 'two', open: '12:00' })).length, 0); assert.equal(lunch(state({ aside: true, give: ['TV'] })).length, 0); assert.equal(lunch({ ...s, rem: { ...s.rem, lunchT: '18:00' } }).length, 0);
+  assert.equal(P.urgeOn(s, at(t, 12)), true); assert.equal(P.urgeOn(s, at(t, 18)), false); assert.equal(P.urgeOn(s, at(t, 21)), true); assert.equal(P.urgeOn(s, at('2027-01-02', 12)), false); assert.equal(P.urgeOn({ ...s, log: { [t]: { stop: true } } }, at(t, 12)), false); assert.equal(P.urgeOn(state({ mode: 'habits', start: '2027-01-01' }), at(t, 12)), true); assert.equal(P.urgeName(plan({ aside: true })), 'I’m tempted');
+  const e = P.urgeEntries({ ...s, log: { [t]: { u: [{ t: '12:00' }, { t: '14:00' }] } } }, at(t, 15)); storable(e); assert.equal(e[0].props.line, 'Prayed twice today'); assert.equal(e[1].props.big, 'Time to eat'); assert.ok(e.length < 80); assert.ok(!JSON.stringify(e).includes('Mike')); // no names where others can see them
+  const st = { ...s, log: { [t]: { u: [{ t: '12:00', id: ids[0] }, { t: '14:00' }] }, '2027-01-06': { u: [{ t: '09:00' }] }, '2027-02-20': { u: [{ t: '09:00' }] } } }, l = J2.lookBack({ log: st.log, habits: [], made: {}, prayers: x, reads: {}, weights: {}, from: '2027-01-04', to: '2027-01-24' });
+  assert.equal(l.urges, 3); assert.equal(l.shown, 2 + 1); assert.equal(l.names.length, 3); assert.ok(J2.lookRows(l).some(r => r[0] === 'Prayed when hungry' && r[1] === '3 times')); assert.deepEqual(J2.readBackup(J2.backupText(st, t)).data.log, st.log);
+  assert.equal(J2.readBackup(JSON.stringify({ app: 'steadfast', v: 1, data: { plan: s.plan, log: { [t]: { u: [{ t: 'x' }] } } } })).data.log[t], undefined);
 });
 console.log(`\n${n} checks passed`);

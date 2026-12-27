@@ -1,10 +1,9 @@
 // The disciplines someone can keep, the days they fall on, and the ready-made fasts. No UI. The web version embeds this same file.
 // key, name, short name, group, the days it starts out on (0 is Sunday, none means every day)
-export const GROUPS = ['With God', 'With others', 'Rest and body'];
+export const GROUPS = ['Faith', 'Body'];
 export const DISCIPLINES: [string, string, string, number, number[]?][] = [
-  ['pray', 'Pray', 'Pray', 0], ['read', 'Read the Bible', 'Read', 0], ['verse', 'Memorize Scripture', 'Memorize', 0], ['quiet', 'Sit quietly with God', 'Quiet', 0], ['thanks', 'Give thanks for three things', 'Give thanks', 0], ['journal', 'Write a few lines', 'Write', 0],
-  ['worship', 'Worship with my church', 'Worship', 1, [0]], ['group', 'Meet with other believers', 'Meet up', 1, [3]], ['offer', 'Give generously', 'Give', 1, [0]],
-  ['walk', 'Take an easy walk', 'Walk', 2], ['water', 'Drink water through the day', 'Water', 2], ['sleep', 'In bed on time', 'Bed on time', 2]];
+  ['pray', 'Pray', 'Pray', 0], ['read', 'Read the Bible', 'Read', 0], ['verse', 'Memorize Scripture', 'Memorize', 0], ['worship', 'Worship with my church', 'Worship', 0, [0]], ['journal', 'Write a few lines', 'Write', 0],
+  ['walk', 'Take an easy walk', 'Walk', 1], ['water', 'Drink water through the day', 'Water', 1], ['sleep', 'In bed on time', 'Bed on time', 1]];
 
 export type When = Record<string, number[]>; // the days of the week by discipline. One's own goes by "own:" and its text, because its place in the list can change.
 export const ownKey = (text: string) => 'own:' + text;

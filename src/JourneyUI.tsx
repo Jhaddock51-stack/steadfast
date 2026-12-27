@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showKg } from './body';
+import { timesText } from './faith';
 import { clearAte, lookBack, lookRows, passageFor, passageLink, setAte } from './journey';
 import { tap } from './phone';
 import { Pick } from './Pick';
-import { clock, diff, eats, everyday, habitsOf, hm, isFood, iso, mins, rules, stage, windowOf, type DayLog, type State } from './plan';
+import { clock, diff, eats, everyday, habitsOf, hm, isFood, iso, mins, rules, stage, whenText, windowOf, type DayLog, type State } from './plan';
 import { dayTitle } from './DayUI';
 import { Btn, Note, st, T, useTheme } from './ui';
 
@@ -46,7 +47,8 @@ export function Times({ l, put, early }: { l: DayLog; put: (f: (l: DayLog) => Da
 // Numbers and words from a stretch of days. The week on Progress and the end of a fast both use it.
 export function LookBack({ s, from, to, words }: { s: State; from: string; to: string; words?: boolean }) {
   const c = useTheme(), p = s.plan!, x = lookBack({ log: s.log, habits: habitsOf(p), made: eats(p) ? s.made : {}, prayers: s.prayers, reads: s.reads, verses: s.verses, weights: eats(p) && p.body ? s.weights : {}, from, to }), kg = x.kg !== null && Math.abs(x.kg) >= 0.05 ? `${showKg(Math.abs(x.kg), p.body!.unit)} ${x.kg < 0 ? 'down' : 'up'}` : '';
-  return <View>{lookRows(x, kg).map(([a, b]) => <View key={a} accessible style={[st.between, { paddingVertical: 11, borderBottomWidth: 1, borderColor: c.line, gap: 14 }]}><T dim>{a}</T><T style={{ flex: 1, textAlign: 'right', fontWeight: '700' }}>{b}</T></View>)}
+  return <View>{words && x.urges ? <T v="h2" style={{ fontSize: 24, lineHeight: 31, marginBottom: 10 }}>{`You prayed ${timesText(x.urges)} ${isFood(p) ? 'when you were hungry' : 'when you were tempted'}.`}</T> : null}{lookRows(words ? { ...x, urges: 0, people: 0, answered: [] } : x, kg, whenText(p)).map(([a, b]) => <View key={a} accessible style={[st.between, { paddingVertical: 11, borderBottomWidth: 1, borderColor: c.line, gap: 14 }]}><T dim>{a}</T><T style={{ flex: 1, textAlign: 'right', fontWeight: '700' }}>{b}</T></View>)}
+    {words && x.names.length ? <><T v="h2" style={{ fontSize: 18, marginTop: 24, marginBottom: 6 }}>Who you prayed for</T>{x.names.map((a, i) => <View key={i} style={[st.between, { paddingVertical: 6, gap: 14 }]}><T v="b" style={{ flex: 1 }}>{a.n}</T><T dim>{a.c === 1 ? '1 day' : a.c + ' days'}</T></View>)}</> : null}
     {words && x.answered.length ? <><T v="h2" style={{ fontSize: 18, marginTop: 24, marginBottom: 6 }}>Answered prayers</T>{x.answered.map((a, i) => <View key={i} style={{ paddingVertical: 6 }}><T v="b">{a.n}</T>{a.how ? <T>{a.how}</T> : null}</View>)}</> : null}
     {words && x.words.length ? <><T v="h2" style={{ fontSize: 18, marginTop: 24, marginBottom: 6 }}>In your own words</T>{x.words.map(e => <View key={e.d + e.k} style={{ paddingVertical: 8, gap: 2 }}><T v="s" dim>{`${dayTitle(e.d, iso(new Date()))}, ${e.name.toLowerCase()}`}</T><T numberOfLines={5}>{e.text}</T></View>)}</> : null}</View>;
 }

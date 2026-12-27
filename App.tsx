@@ -19,7 +19,7 @@ type Tab = 'today' | 'meals' | 'progress' | 'plan';
 const TABS: [Tab, string, string][] = [['today', 'Today', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2'], ['meals', 'Meals', 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4'], ['progress', 'Progress', 'M5 20v-7M12 20V5M19 20v-10'], ['plan', 'Plan', 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6']];
 
 function Main() {
-  const [s, setS] = useState<State | null>(null), c = useTheme(s?.look), inset = useSafeAreaInsets(), [tab, setTab] = useState<Tab>('today'), [edit, setEdit] = useState<'' | 'edit' | 'rest' | 'fast' | 'meals'>(''), [now, setNow] = useState(new Date()), [alerts, setAlerts] = useState(false);
+  const [s, setS] = useState<State | null>(null), c = useTheme(s?.look), inset = useSafeAreaInsets(), [tab, setTab] = useState<Tab>('today'), [edit, setEdit] = useState<'' | 'edit' | 'rest' | 'fast' | 'meals'>(''), [now, setNow] = useState(new Date()), [alerts, setAlerts] = useState(false), [ask, setAsk] = useState(0);
   const live = useRef<State>(blank()), busy = useRef(Promise.resolve()), later = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Keeps, draws and plans one state. Runs one at a time, and always takes in the widget's ticks before it draws over them.
@@ -50,6 +50,12 @@ function Main() {
     return () => { on = false; app.remove(); stop(); clearInterval(clock); };
   }, [settle]);
 
+  // The "I'm hungry" widget opens the app on one person to pray for
+  useEffect(() => {
+    const go = (u?: string | null) => { if (u?.includes('://hungry')) { setNow(new Date()); setTab('today'); setAsk(n => n + 1); } };
+    Linking.getInitialURL().then(go, () => {}); const sub = Linking.addEventListener('url', e => go(e.url)); return () => sub.remove();
+  }, []);
+
   // Keyboards, pickers and the status bar belong to the system, so they are told too
   const mode = s?.look.mode || 'auto';
   useEffect(() => { Appearance.setColorScheme?.(mode === 'auto' ? 'unspecified' : mode); }, [mode]);
@@ -79,7 +85,7 @@ function Main() {
     <LookContext.Provider value={s.look}><View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={shown === 'today' ? 'light' : 'auto'} />
       <View style={{ flex: 1 }}>
-        {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} addMeals={() => setEdit('meals')} /> : shown === 'meals' ? <MealsTab s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
+        {shown === 'today' ? <Today ask={ask} s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} addMeals={() => setEdit('meals')} /> : shown === 'meals' ? <MealsTab s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
           : <PlanTab s={s} set={set} now={now} alerts={alerts} onAlerts={v => { void turnOn(v); }} onEdit={() => setEdit('edit')} onFast={() => setEdit('fast')} onWipe={() => { setTab('today'); set(() => blank()); }} onRestore={restore} />}
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, paddingBottom: inset.bottom, backgroundColor: c.bg }}>

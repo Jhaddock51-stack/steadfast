@@ -2,7 +2,7 @@
 
 import { currentKg, targets, tooLight, type Body, type Weights } from './body';
 import { DISCIPLINES, isDue, NOT_WHOLE, ownKey, PRESETS, type Preset, type When } from './disciplines';
-import { nextUp, refOf, type Prayers, type Reading, type Reads } from './faith';
+import { nextUp, refOf, timesText, whoOn, type Pang, type Prayers, type Reading, type Reads } from './faith';
 import { LOOK, paint, type Look } from './colors';
 import type { Item } from './food';
 import { coursesOf, menuFor, type Course, type Menus } from './menu';
@@ -24,11 +24,11 @@ export type Plan = {
   when?: When; // the days of the week for each discipline. None means every day
   aim?: string; // what this fast is for, in the person's own words
 };
-export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number; e?: string; x?: string; f?: boolean }; // note, pj, bj and feel: see reflect.ts. e and x: first and last bite. f: the day's passage was read
-export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string; live?: boolean }; // live: the countdown on the Lock Screen, on unless turned off
+export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number; e?: string; x?: string; f?: boolean; u?: Pang[] }; // u: the times someone prayed when hungry or tempted. note, pj, bj and feel: see reflect.ts. e and x: first and last bite. f: the day's passage was read
+export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string; lunch?: boolean; lunchT?: string; live?: boolean }; // live: the countdown on the Lock Screen, on unless turned off
 export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; sides: Sides; menu: Menus; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; verses: Verses; words: Words; rem: Reminders; look: Look };
 
-export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, sides: {}, menu: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', verses: {}, words: 'kjv', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' }, look: LOOK });
+export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, sides: {}, menu: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', verses: {}, words: 'kjv', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30', lunch: true, lunchT: '12:15' }, look: LOOK });
 
 /* ---- dates: a day is "2027-01-04" in the phone's own calendar ---- */
 export const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -230,6 +230,16 @@ export function passageEntries(s: State, now = new Date()): { date: Date; props:
     const x = passageFor(Math.max(1, i + 1), p.days); return { date, props: { label: i < 0 ? 'First passage' : `Day ${i + 1} of ${p.days}`, ref: x.ref, say: x.say, pray: x.pray, main } };
   });
 }
+// The button for hunger, or for whatever was set aside. It is there while someone is fasting, and all day in a fast without food and in everyday mode.
+export const urgeOn = (s: State, now = new Date()) => { const p = s.plan; if (!p || (p.why === 'health' && !p.habits.includes('pray'))) return false; const m = momentAt(s, now); return m.phase === 'fast' || m.phase === 'rest'; };
+export const urgeName = (p: Plan) => isFood(p) ? 'I’m hungry' : 'I’m tempted';
+export const whenText = (p: Plan) => isFood(p) ? 'when hungry' : 'when tempted';
+export type UrgeProps = { big: string; line: string; main?: string };
+export function urgeEntries(s: State, now = new Date()): { date: Date; props: UrgeProps }[] {
+  const p = s.plan, main = paint(s.look, false).main; if (!p) return [{ date: now, props: { big: 'I’m hungry', line: 'Set up your plan first', main } }];
+  return countdownEntries(s, now).map(x => ({ x, on: urgeOn(s, x.date), n: s.log[iso(x.date)]?.u?.length || 0 })).filter((e, i, l) => !i || e.on !== l[i - 1].on || e.n !== l[i - 1].n)
+    .map(({ x, on, n }) => ({ date: x.date, props: { big: on ? urgeName(p) : x.props.phase === 'eat' ? 'Time to eat' : 'Pray', line: n ? `Prayed ${timesText(n)} today` : 'Tap to pray for someone', main } }));
+}
 // Takes ticks that were made on the widget into the log. `base` is what the app last wrote, so only the person's own taps count.
 export function harvest(s: State, entries: { props: Partial<ChecklistProps> }[]): State {
   let log = s.log, changed = false;
@@ -244,11 +254,13 @@ export function harvest(s: State, entries: { props: Partial<ChecklistProps> }[])
 
 /* ---- reminders ---- */
 export type Note = { at: Date; title: string; body: string };
+const LUNCH = 735; // 12:15
 export const remKinds = (p: Plan) => [
+  ...(isFood(p) && p.why !== 'health' && windowOf(p).open > LUNCH ? [{ k: 'lunch' as const, n: 'Pray at your usual lunch time', t: 'lunchT' as const }] : []),
   ...(p.habits.includes('pray') ? [{ k: 'pray' as const, n: 'Prayer', t: 'prayT' as const }] : []),
   ...(habitsOf(p).some(h => h.k === 'caf') && p.caf === 'keep' ? [{ k: 'caf' as const, n: 'Caffeine cutoff', at: mins(p.cut) - 30 }] : []),
   ...(isFood(p) ? [{ k: 'open' as const, n: 'Eating window opens', at: windowOf(p).open }, { k: 'close' as const, n: '30 minutes left to eat', at: windowOf(p).close - 30 }] : []),
-  { k: 'check' as const, n: 'Tick off today', t: 'checkT' as const }] as { k: 'pray' | 'caf' | 'open' | 'close' | 'check'; n: string; t?: 'prayT' | 'checkT'; at?: number }[];
+  { k: 'check' as const, n: 'Tick off today', t: 'checkT' as const }] as { k: 'pray' | 'lunch' | 'caf' | 'open' | 'close' | 'check'; n: string; t?: 'prayT' | 'lunchT' | 'checkT'; at?: number }[];
 // iOS keeps 64 pending alerts for an app. The nearest 60 are planned, and opening the app plans more.
 export function notesFor(s: State, now = new Date()): Note[] {
   const p = s.plan; if (!p || !s.rem.on) return [];
@@ -260,11 +272,12 @@ export function notesFor(s: State, now = new Date()): Note[] {
     for (const r of remKinds(p)) {
       if (!s.rem[r.k] || (r.k === 'pray' && !dueOn(p, 'pray', d))) continue;
       if ((r.k === 'pray' || r.k === 'caf') && l.h?.[r.k]) continue;
-      if ((r.k === 'open' || r.k === 'close') && (l.stop || l.h?.ate || tooLight(p.body, s.weights))) continue;
-      const ate = ateOn(s, d); if ((r.k === 'open' && ate.began) || (r.k === 'close' && ate.ended)) continue;
+      if ((r.k === 'open' || r.k === 'close' || r.k === 'lunch') && (l.stop || l.h?.ate || tooLight(p.body, s.weights))) continue;
+      const ate = ateOn(s, d); if ((r.k === 'lunch' && (ate.began || mins(s.rem.lunchT!) >= ate.from)) || (r.k === 'open' && ate.began) || (r.k === 'close' && ate.ended)) continue;
       if (r.k === 'check' && doneCount(s, d) === all) continue;
-      const text = { pray: ['Time to pray', everyday(p) ? 'Your prayer list is ready.' : `Day ${k + 1} of ${p.days}. ${p.why === 'health' ? 'Your prayer list is ready.' : 'Today’s passage is ' + passageFor(k + 1, p.days).ref + '.'}`], caf: ['Finish your caffeine', `Your cutoff is ${clock(mins(p.cut))}`], open: ['You can eat now', meal ? meal + '. Start small, then eat a full plate.' : 'Start small, then eat a full plate.'], close: ['30 minutes left to eat', 'Make sure you have had enough.'], check: ['How did today go?', 'Tick off what you did.'] }[r.k];
-      out.push({ at: dayDate(d, r.k === 'close' ? ate.to - 30 : r.at ?? mins(s.rem[r.t!])), title: text[0], body: text[1] });
+      const who = r.k === 'lunch' ? whoOn(s.prayers, today, diff(today, d)) : null;
+      const text = { lunch: [who ? `Pray for ${who.n}` : 'Pray at lunch time', 'You’d usually be eating now. Take a few minutes to pray.'], pray: ['Time to pray', everyday(p) ? 'Your prayer list is ready.' : `Day ${k + 1} of ${p.days}. ${p.why === 'health' ? 'Your prayer list is ready.' : 'Today’s passage is ' + passageFor(k + 1, p.days).ref + '.'}`], caf: ['Finish your caffeine', `Your cutoff is ${clock(mins(p.cut))}`], open: ['You can eat now', meal ? meal + '. Start small, then eat a full plate.' : 'Start small, then eat a full plate.'], close: ['30 minutes left to eat', 'Make sure you have had enough.'], check: ['How did today go?', 'Tick off what you did.'] }[r.k];
+      out.push({ at: dayDate(d, r.k === 'close' ? ate.to - 30 : r.at ?? mins(s.rem[r.t!]!)), title: text[0], body: text[1] });
     }
   }
   const next = out.filter(n => n.at.getTime() > now.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime());

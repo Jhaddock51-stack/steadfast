@@ -44,7 +44,7 @@ export function guide(g: GuideIn): Guide {
   }
 
   const eat = food, tips: Record<string, string[]> = {
-    pray: [...(eat && one ? ['Pray during the time you’d normally eat lunch.', 'Let each hunger pang be a cue for a short prayer.'] : []), 'Pray before you open your phone in the morning.', 'Pick one person from your list and pray just for them.', 'Pray on your drive. You already have the time.'],
+    pray: [...(eat && one ? ['Pray during the time you’d normally eat lunch.', 'When hunger hits, tap “I’m hungry” and pray for one person.'] : []), 'Pray before you open your phone in the morning.', 'Pick one person from your list and pray just for them.', 'Pray on your drive. You already have the time.'],
     read: ['One chapter is enough. Read it slowly.', ...(eat ? ['Read while you wait for your eating window to open.'] : []), 'Read before you turn on a screen tonight.', 'Write down one line that stands out.'],
     water: ['Fill a bottle when you get up and keep it in sight.', 'Have a glass at each time you’d normally take a break.', 'Drink one full glass before you leave the house.'],
     walk: ['Ten easy minutes counts.', 'Go right after work, before you sit down.', 'Walk while you make a phone call.'],
@@ -52,11 +52,7 @@ export function guide(g: GuideIn): Guide {
     sleep: ['Pick a time to put the phone down, and set an alarm for it.', 'Get tomorrow’s things ready early, so bedtime isn’t rushed.'],
     caf: g.caf === 'taper' ? ['Follow today’s smaller amount. If it feels rough, hold steady for a few more days.'] : [`Have your last one early enough to finish by ${g.cut}.`, 'Switch to water once your caffeine is done.'],
     verse: ['Say it out loud. It sticks faster than reading.', 'Go over it while you brush your teeth or drive.', 'Learn one phrase at a time, then join them up.'],
-    quiet: ['Set a timer for five minutes, so you don’t watch the clock.', 'Leave your phone in another room.', 'Start by breathing slowly. You don’t have to fill the silence.'],
-    thanks: ['Name one from today that you’d usually miss.', 'Say them out loud at dinner.', 'Thank one of the people on your list.'],
     worship: ['Set out what you need the night before.', 'Go in asking who you could encourage.'],
-    group: ['Send a message now, so it’s on the calendar.', 'Ask one real question, and listen to the answer.'],
-    offer: ['Decide the amount before the moment comes.', 'Time and attention count too.'],
     give: ['Decide now what you’ll do when the urge comes.', 'Put your phone in another room for an hour.'] };
   // Food fasts that are on hold, and fasts without food, never push exercise. Eating has its own line above.
   const rows = g.habits.map((h, i) => { const ds = (h.k === 'give' ? inPlan : seen).filter(d => !g.due || g.due(h.k, d)), n = ds.filter(d => g.log[d]?.h?.[h.k]).length; return { ...h, i, n, of: ds.length, rate: ds.length >= 3 ? n / ds.length : 1, now: !!g.log[g.today]?.h?.[h.k] }; }).filter(h => h.k !== 'ate' && (g.walks || h.k !== 'walk'));
