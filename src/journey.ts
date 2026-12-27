@@ -1,7 +1,9 @@
 // The fast as a whole: a passage for each day, when someone really ate, the look back, and the backup file. No UI. The web version embeds this same file.
 import { lookOf } from './colors';
+import { PRESETS } from './disciplines';
 import { answered, BOOKS, book, linkOf, prayedOn, type Prayers, type Reads } from './faith';
 import { average, cooked, type Made } from './made';
+import { LEARNED, type Verses } from './verses';
 import { entries, KINDS, type Kind, type Written } from './reflect';
 
 /* ---- a passage for each day ---- */
@@ -70,8 +72,8 @@ export const gap = (before: Ate | undefined, l: Ate | undefined) => before?.x &&
 
 /* ---- the look back ---- */
 type Log = Record<string, Written & Ate & { h?: Record<string, boolean>; f?: boolean }>;
-export type LookIn = { log: Log; habits: { k: string; n: string }[]; made: Made; prayers: Prayers; reads: Reads; weights: Record<string, { k: number; t: number }>; from: string; to: string };
-export type LookBack = { days: number; shown: number; best: { n: string; c: number } | null; people: number; answered: { n: string; how: string }[]; chapters: number; meals: number; stars: number; kg: number | null; words: { d: string; k: Kind; name: string; text: string }[] };
+export type LookIn = { log: Log; habits: { k: string; n: string }[]; made: Made; prayers: Prayers; reads: Reads; verses?: Verses; weights: Record<string, { k: number; t: number }>; from: string; to: string };
+export type LookBack = { days: number; shown: number; best: { n: string; c: number } | null; people: number; answered: { n: string; how: string }[]; chapters: number; verses: number; meals: number; stars: number; kg: number | null; words: { d: string; k: Kind; name: string; text: string }[] };
 const num = (s: string) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; }, iso = (n: number) => new Date(n * 864e5).toISOString().slice(0, 10);
 export function lookBack(x: LookIn): LookBack {
   const n = Math.max(0, num(x.to) - num(x.from) + 1), ds = Array.from({ length: n }, (_, i) => iso(num(x.from) + i)), inside = (d: string) => d >= x.from && d <= x.to;
@@ -83,31 +85,34 @@ export function lookBack(x: LookIn): LookBack {
   // Up to three entries: the first, the one from the best day, and the last
   const all = entries(x.log, x.to).filter(e => e.d >= x.from).reverse(), top = all.filter(e => (x.log[e.d]?.feel || 0) >= 3).sort((a, b) => (x.log[b.d]?.feel || 0) - (x.log[a.d]?.feel || 0))[0] || all[Math.floor(all.length / 2)];
   const words = [...new Set([all[0], top, all.at(-1)])].filter(e => !!e).sort((a, b) => a.d.localeCompare(b.d));
-  return { days: n, shown: ds.filter(on).length, best: tally[0]?.c ? tally[0] : null, people: people.size, answered: answered(x.prayers).filter(p => inside(p.done!)).map(p => ({ n: p.n, how: p.how || '' })), chapters: reads.reduce((a, r) => a + (r.p ? r.p.to - r.p.c + 1 : 1), 0), meals: made.length, stars: average(made), kg: start && end && start[0] !== end[0] && end[0] >= x.from ? end[1].k - start[1].k : null, words };
+  return { days: n, shown: ds.filter(on).length, best: tally[0]?.c ? tally[0] : null, people: people.size, answered: answered(x.prayers).filter(p => inside(p.done!)).map(p => ({ n: p.n, how: p.how || '' })), verses: Object.values(x.verses || {}).filter(v => !v.off && v.ok.length >= LEARNED && inside(v.ok[LEARNED - 1])).length, chapters: reads.reduce((a, r) => a + (r.p ? r.p.to - r.p.c + 1 : 1), 0), meals: made.length, stars: average(made), kg: start && end && start[0] !== end[0] && end[0] >= x.from ? end[1].k - start[1].k : null, words };
 }
 const many = (n: number, a: string, b = a + 's') => `${n} ${n === 1 ? a : b}`;
 // Only what happened is listed, so an empty line never reads as a failing. weight: the change as text, or nothing.
-export const lookRows = (l: LookBack, weight = ''): [string, string][] => ([['Days you showed up', `${l.shown} of ${l.days}`], l.best ? ['Steadiest goal', `${l.best.n}, ${many(l.best.c, 'day')}`] : null, l.people ? ['On your prayer list', `Prayed for ${l.people}`] : null, l.answered.length ? ['Prayers answered', String(l.answered.length)] : null, l.chapters ? ['Bible reading', many(l.chapters, 'chapter')] : null, l.meals ? ['Meals made', l.meals + (l.stars ? `, rated ${l.stars}` : '')] : null, weight ? ['Weight', weight] : null] as ([string, string] | null)[]).filter(r => !!r);
+export const lookRows = (l: LookBack, weight = ''): [string, string][] => ([['Days you showed up', `${l.shown} of ${l.days}`], l.best ? ['Steadiest', `${l.best.n}, ${many(l.best.c, 'day')}`] : null, l.people ? ['On your prayer list', `Prayed for ${l.people}`] : null, l.answered.length ? ['Prayers answered', String(l.answered.length)] : null, l.chapters ? ['Bible reading', many(l.chapters, 'chapter')] : null, l.verses ? ['Learned by heart', many(l.verses, 'verse')] : null, l.meals ? ['Meals made', l.meals + (l.stars ? `, rated ${l.stars}` : '')] : null, weight ? ['Weight', weight] : null] as ([string, string] | null)[]).filter(r => !!r);
 
 /* ---- the backup file ---- */
-const KEYS = ['plan', 'log', 'swap', 'serves', 'sides', 'menu', 'recipes', 'shop', 'added', 'weights', 'made', 'prayers', 'reads', 'reading', 'bible', 'rem', 'look'] as const;
+const KEYS = ['plan', 'log', 'swap', 'serves', 'sides', 'menu', 'recipes', 'shop', 'added', 'weights', 'made', 'prayers', 'reads', 'reading', 'bible', 'verses', 'words', 'rem', 'look'] as const;
 type Obj = Record<string, unknown>;
 const obj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x), DAY = /^\d{4}-\d\d-\d\d$/, TIME = /^\d\d:\d\d$/, strings = (x: unknown) => Array.isArray(x) && x.every(y => typeof y === 'string');
 export const backupText = (s: object, today: string) => JSON.stringify({ app: 'steadfast', v: 1, saved: today, data: Object.fromEntries(KEYS.map(k => [k, (s as Obj)[k]]).filter(([, v]) => v !== undefined)) });
-export const backupName = (today: string) => `Steadfast backup ${today}.json`;
+export const backupName = (today: string) => `Take Up Daily backup ${today}.json`;
 // Reads a file that could be anything. Gives null unless it is ours, and leaves out entries that would not fit.
 export function readBackup(text: string): { saved: string; data: Obj } | null {
   let x: unknown; try { x = JSON.parse(text); } catch { return null; }
   if (!obj(x) || x.app !== 'steadfast' || x.v !== 1 || !obj(x.data)) return null;
   const d = x.data, p = d.plan, out: Obj = {};
   if (!obj(p) || !['faith', 'health', 'both'].includes(p.why as string) || typeof p.days !== 'number' || !(p.days > 0 && p.days <= 60) || !DAY.test(String(p.start)) || !TIME.test(String(p.open)) || !TIME.test(String(p.cut)) || !['omad', 'two', 'ten', 'twelve', ''].includes(p.sched as string) || !['keto', 'med', 'plant', 'any', ''].includes(p.style as string) || !['flags', 'likes', 'avoid', 'habits', 'own', 'give'].every(k => strings(p[k]))) return null;
-  out.plan = p;
+  // Newer parts of a plan are left out when they don't fit. The rest still loads.
+  const { when, preset, ...rest } = p, days = (l: unknown) => Array.isArray(l) && l.every(n => Number.isInteger(n) && n >= 0 && n <= 6);
+  out.plan = { ...rest, ...(obj(when) ? { when: Object.fromEntries(Object.entries(when).filter(([, l]) => days(l))) } : {}), ...(PRESETS.some(x => x.k === preset) ? { preset } : {}) };
   const keep = (k: string, key: RegExp, ok: (v: unknown) => boolean) => { if (obj(d[k])) out[k] = Object.fromEntries(Object.entries(d[k] as Obj).filter(([a, v]) => key.test(a) && ok(v))); };
   keep('log', DAY, v => obj(v) && (v.h === undefined || obj(v.h)) && ['note', 'pj', 'bj'].every(k => v[k] === undefined || typeof v[k] === 'string') && ['e', 'x'].every(k => v[k] === undefined || TIME.test(String(v[k]))));
   keep('swap', /^\d{4}-\d\d-\d\d\.\d$/, v => typeof v === 'string' || typeof v === 'number'); keep('serves', /^\d{4}-\d\d-\d\d\.\d$/, v => typeof v === 'number' && v >= 1 && v <= 20); keep('sides', /^\d{4}-\d\d-\d\d\.\d$/, v => obj(v) && Object.values(v).every(n => typeof n === 'number' && n >= 0 && n <= 9)); keep('menu', /^\d{4}-\d\d-\d\d\.\d\.(first|side|end)$/, v => typeof v === 'string'); keep('shop', /^/, v => typeof v === 'boolean' || v === 1);
   keep('weights', DAY, v => obj(v) && typeof v.k === 'number' && typeof v.t === 'number'); keep('made', /^\d{4}-\d\d-\d\d\|./, v => obj(v) && typeof v.r === 'number'); keep('prayers', /^\w+$/, v => obj(v) && typeof v.n === 'string' && strings(v.on) && DAY.test(String(v.d)));
   keep('reads', /^\d{4}-\d\d-\d\d\|/, v => obj(v) && typeof v.ref === 'string' && DAY.test(String(v.d)) && (v.p === undefined || (obj(v.p) && BOOKS.some(b => b[0] === (v.p as Obj).b) && typeof (v.p as Obj).c === 'number' && typeof (v.p as Obj).to === 'number')));
+  keep('verses', /^[^|]+$/, v => obj(v) && strings(v.ok) && (v.ok as string[]).every(x => DAY.test(x)) && typeof v.d === 'string' && typeof v.t === 'number' && (v.x === undefined || typeof v.x === 'string'));
   keep('recipes', /^[^|]+$/, v => obj(v) && Array.isArray(v.items) && v.items.every(i => Array.isArray(i) && typeof i[0] === 'string' && typeof i[1] === 'number') && strings(v.steps) && typeof v.pantry === 'string' && typeof v.a === 'number' && typeof v.total === 'number' && typeof v.t === 'number' && (v.title === undefined || typeof v.title === 'string'));
-  if (strings(d.added)) out.added = d.added; if (/^\d+$/.test(String(d.bible))) out.bible = String(d.bible); if (obj(d.rem)) out.rem = d.rem; if (obj(d.look)) out.look = lookOf(d.look); out.reading = null;
+  if (strings(d.added)) out.added = d.added; if (/^\d+$/.test(String(d.bible))) out.bible = String(d.bible); if (d.words === 'kjv' || d.words === 'web') out.words = d.words; if (obj(d.rem)) out.rem = d.rem; if (obj(d.look)) out.look = lookOf(d.look); out.reading = null;
   return { saved: DAY.test(String(x.saved).slice(0, 10)) ? String(x.saved).slice(0, 10) : '', data: out };
 }

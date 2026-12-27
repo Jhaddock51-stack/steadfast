@@ -10,15 +10,15 @@ import { Btn, Chip, Note, st, T, Tick, useTheme } from './ui';
 
 type Set = (f: (s: State) => State) => void;
 const tick = (s: State, d: string, k: string): State => s.plan?.habits.includes(k) ? { ...s, log: { ...s.log, [d]: { ...s.log[d], h: { ...s.log[d]?.h, [k]: true } } } } : s;
-const H3 = ({ children }: { children: string }) => <T v="h2" style={{ fontSize: 18, marginTop: 28, marginBottom: 6 }}>{children}</T>;
-const Quiet = ({ label, said, onPress }: { label: string; said?: string; onPress: () => void }) => { const c = useTheme(); return <Pressable accessibilityRole="button" accessibilityLabel={said || label} hitSlop={6} onPress={onPress} style={{ minHeight: 44, justifyContent: 'center' }}><T v="b" color={c.on}>{label}</T></Pressable>; };
-function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export const H3 = ({ children }: { children: string }) => <T v="h2" style={{ fontSize: 18, marginTop: 28, marginBottom: 6 }}>{children}</T>;
+export const Quiet = ({ label, said, onPress }: { label: string; said?: string; onPress: () => void }) => { const c = useTheme(); return <Pressable accessibilityRole="button" accessibilityLabel={said || label} hitSlop={6} onPress={onPress} style={{ minHeight: 44, justifyContent: 'center' }}><T v="b" color={c.on}>{label}</T></Pressable>; };
+export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const c = useTheme();
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}><View style={{ flex: 1, backgroundColor: c.bg }}>
     <View style={[st.between, { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10 }]}><T v="h1" style={{ flex: 1, fontSize: 26, lineHeight: 32 }}>{title}</T><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.card }}><T v="b">✕</T></Pressable></View>
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}>{children}</ScrollView></View></Modal>;
 }
-function Entry({ label, hint, add, onAdd }: { label: string; hint: string; add: string; onAdd: (v: string) => void }) {
+export function Entry({ label, hint, add, onAdd }: { label: string; hint: string; add: string; onAdd: (v: string) => void }) {
   const c = useTheme(), [v, say] = useState(''), go = () => { if (v.trim()) { tap(); onAdd(v); say(''); } };
   return <View style={{ flexDirection: 'row', gap: 10 }}><TextInput accessibilityLabel={label} placeholder={hint} placeholderTextColor={c.dim} maxLength={200} value={v} onChangeText={say} onSubmitEditing={go} submitBehavior="submit" returnKeyType="done" style={{ flex: 1, minWidth: 0, minHeight: 52, borderRadius: 14, paddingHorizontal: 14, fontSize: 16, backgroundColor: c.card, color: c.ink }} /><Btn label={add} disabled={!v.trim()} onPress={go} /></View>;
 }
@@ -37,7 +37,7 @@ function PrayerSheet({ s, set, t, close }: { s: State; set: Set; t: string; clos
       <Quiet label={open === p.id ? 'Done' : 'Edit'} said={(open === p.id ? 'Done editing ' : 'Edit ') + p.n} onPress={() => { see(open === p.id ? '' : p.id); ask(''); }} /></View>
       {open === p.id ? <View style={{ gap: 8, paddingBottom: 8 }}><TextInput accessibilityLabel="Name" maxLength={200} defaultValue={p.n} onEndEditing={e => { const n = e.nativeEvent.text.trim(); if (n) up(p.id, { n }); }} style={box} /><TextInput accessibilityLabel={'Details for ' + p.n} placeholder="Details, if you want them" placeholderTextColor={c.dim} multiline maxLength={1000} value={p.note || ''} onChangeText={note => up(p.id, { note })} style={[box, { minHeight: 76, textAlignVertical: 'top' }]} /><View style={st.between}><Btn quiet label="Mark as answered" onPress={() => { see(''); up(p.id, { done: t }); }} />{drop(p.id, p.n)}</View></View> : p.note ? <T v="s" dim style={{ marginLeft: 42 }}>{p.note}</T> : null}</View>; })}
     {old.length ? <><H3>Answered</H3>{old.map(p => <View key={p.id} style={{ borderBottomWidth: 1, borderColor: c.line, paddingVertical: 10, gap: 6 }}><T v="b">{p.n}</T><T v="s" dim>{`${dayTitle(p.done!, t)}${p.on.length ? `. Prayed for on ${p.on.length} ${p.on.length === 1 ? 'day' : 'days'}` : ''}`}</T>{p.note ? <T v="s">{p.note}</T> : null}<TextInput accessibilityLabel={'How it was answered: ' + p.n} placeholder="How was it answered?" placeholderTextColor={c.dim} multiline maxLength={1000} value={p.how || ''} onChangeText={how => up(p.id, { how })} style={box} /><View style={st.between}><Quiet label="Pray for this again" said={'Pray again for ' + p.n} onPress={() => up(p.id, { done: '' })} />{drop(p.id, p.n)}</View></View>)}</> : null}
-    <Goal s={s} set={set} k="pray" label="Make prayer a daily goal" />
+    <Goal s={s} set={set} k="pray" label="Add prayer to my disciplines" />
   </Sheet>;
 }
 // After the Bible app was opened: was it read?
@@ -58,7 +58,7 @@ function ReadSheet({ s, set, t, close }: { s: State; set: Set; t: string; close:
     <H3>Read something else?</H3><Entry label="What you read" hint="A plan, a devotional, a book" add="Log" onAdd={done} />
     <H3>Open in</H3><View style={[st.chips, { marginBottom: 0 }]}>{VERSIONS.map(([v, n]) => <Chip key={v} on={s.bible === v} label={n} onPress={() => set(o => ({ ...o, bible: v }))} />)}</View>
     {log.length ? <><H3>What you've read</H3>{log.slice(0, 60).map(x => <View key={x.id} style={[st.between, { minHeight: 54, borderBottomWidth: 1, borderColor: c.line }]}><View style={{ flex: 1 }}><T v="b">{x.ref}</T><T v="s" dim>{dayTitle(x.d, t)}</T></View><Quiet label="Remove" said={'Remove ' + x.ref} onPress={() => set(o => ({ ...o, reads: unread(o.reads, x.id) }))} /></View>)}</> : null}
-    <Goal s={s} set={set} k="read" label="Make reading a daily goal" />
+    <Goal s={s} set={set} k="read" label="Add reading to my disciplines" />
   </Sheet>;
 }
 
@@ -73,7 +73,7 @@ export function FaithLine({ k, s, set, now }: { k: 'pray' | 'read'; s: State; se
   const log = () => set(o => ({ ...tick(o, t, 'read'), reads: logRead(o.reads, t, nextUp(o.reads)), reading: null }));
   return <View style={{ borderBottomWidth: 1, borderColor: c.line }}>
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Pressable accessibilityRole={goal ? 'checkbox' : 'button'} accessibilityLabel={goal ? name : `Make ${pray ? 'prayer' : 'reading'} a daily goal`} accessibilityState={goal ? { checked: on } : undefined} onPress={circle} style={{ minHeight: 60, paddingRight: 14, justifyContent: 'center' }}>{goal ? <Tick on={on} /> : <View style={{ width: 26, height: 26, margin: 1, borderRadius: 13, borderWidth: 2, borderStyle: 'dashed', borderColor: c.dim, alignItems: 'center', justifyContent: 'center' }}><T v="b" dim style={{ fontSize: 17, lineHeight: 20 }}>+</T></View>}</Pressable>
+      <Pressable accessibilityRole={goal ? 'checkbox' : 'button'} accessibilityLabel={goal ? name : `Add ${pray ? 'prayer' : 'reading'} to my disciplines`} accessibilityState={goal ? { checked: on } : undefined} onPress={circle} style={{ minHeight: 60, paddingRight: 14, justifyContent: 'center' }}>{goal ? <Tick on={on} /> : <View style={{ width: 26, height: 26, margin: 1, borderRadius: 13, borderWidth: 2, borderStyle: 'dashed', borderColor: c.dim, alignItems: 'center', justifyContent: 'center' }}><T v="b" dim style={{ fontSize: 17, lineHeight: 20 }}>+</T></View>}</Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`${name}. ${sub}`} accessibilityState={{ expanded: open }} onPress={() => { tap(); widen(!wide); }} style={{ flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10 }}><View style={{ flex: 1 }}><T v="b" dim={on} style={{ fontWeight: '600' }}>{name}</T><T v="s" color={r && !pray ? c.on : c.dim} numberOfLines={1}>{sub}</T></View>
         <Svg width={22} height={22} viewBox="0 0 24 24" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Path d="M6 9l6 6 6-6" fill="none" stroke={c.on} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" /></Svg></Pressable></View>
     {open ? <View style={{ paddingLeft: 42, paddingBottom: 14, gap: 10 }}>{pray ? <>

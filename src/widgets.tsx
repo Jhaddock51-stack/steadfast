@@ -1,7 +1,7 @@
-import { Button, Circle, Gauge, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
-import { accessibilityLabel, buttonStyle, containerBackground, font, foregroundStyle, frame, gaugeStyle, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, scaleEffect, strikethrough, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
-import { createWidget, type WidgetEnvironment } from 'expo-widgets';
-import type { ChecklistProps, CountdownProps, PassageProps } from './plan';
+import { Button, Circle, Gauge, HStack, Image, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { accessibilityLabel, activityBackgroundTint, buttonStyle, containerBackground, font, foregroundStyle, frame, gaugeStyle, labelsHidden, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding, scaleEffect, strikethrough, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
+import { createLiveActivity, createWidget, type LiveActivityEnvironment, type WidgetEnvironment } from 'expo-widgets';
+import type { ChecklistProps, CountdownProps, LiveProps, PassageProps } from './plan';
 
 // A widget runs apart from the app: everything it needs stands inside its function or comes in as props.
 
@@ -59,11 +59,11 @@ const ChecklistView = (p: ChecklistProps, env: WidgetEnvironment) => {
   const items = p.items.slice(0, max), left = p.items.filter(x => !p.done[x.k]).length;
   // Lock Screen: the count, and what is left. Ticking stays on the Home Screen.
   const f = env.widgetFamily, all = p.items.length, done = all - left, count = all ? `${done} of ${all}` : '';
-  if (f === 'accessoryInline') return <Text modifiers={[containerBackground('#00000000', 'widget')]}>{all ? `${count} goals done` : p.title}</Text>;
-  if (f === 'accessoryCircular') return <Gauge value={all ? done / all : 0} currentValueLabel={<Text>{all ? `${done}/${all}` : ' '}</Text>} modifiers={[gaugeStyle('circularCapacity'), containerBackground('#00000000', 'widget'), widgetURL('steadfast://today'), accessibilityLabel(all ? `${count} goals done` : p.title)]} />;
+  if (f === 'accessoryInline') return <Text modifiers={[containerBackground('#00000000', 'widget')]}>{all ? `${count} done` : p.title}</Text>;
+  if (f === 'accessoryCircular') return <Gauge value={all ? done / all : 0} currentValueLabel={<Text>{all ? `${done}/${all}` : ' '}</Text>} modifiers={[gaugeStyle('circularCapacity'), containerBackground('#00000000', 'widget'), widgetURL('steadfast://today'), accessibilityLabel(all ? `${count} done` : p.title)]} />;
   if (f === 'accessoryRectangular') return (
     <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget'), widgetURL('steadfast://today')]}>
-      <Text modifiers={[font({ size: 14, weight: 'semibold' }), lineLimit(1), minimumScaleFactor(0.7)]}>{all ? 'Goals today' : 'Steadfast'}</Text>
+      <Text modifiers={[font({ size: 14, weight: 'semibold' }), lineLimit(1), minimumScaleFactor(0.7)]}>{all ? 'Today' : 'Take Up Daily'}</Text>
       <Text modifiers={[font({ size: 20, weight: 'bold' }), lineLimit(1), minimumScaleFactor(0.6)]}>{all ? count : p.title}</Text>
       {all ? <Text modifiers={[font({ size: 13 }), lineLimit(1), minimumScaleFactor(0.8)]}>{left ? 'Next: ' + p.items.filter(x => !p.done[x.k])[0].n : 'All done'}</Text> : null}
     </VStack>
@@ -119,6 +119,41 @@ const PassageView = (p: PassageProps, env: WidgetEnvironment) => {
   );
 };
 
-export const Countdown = createWidget<CountdownProps>('Countdown', CountdownView, { phase: 'none', label: 'Steadfast', big: 'Set up', from: 0, end: 0, part: 0, line: 'Open the app to plan a fast', meal: '', day: 0, total: 0 });
-export const Checklist = createWidget<ChecklistProps>('Checklist', ChecklistView, { day: '', title: 'Set up your plan in Steadfast', items: [], done: {}, base: {} });
-export const Passage = createWidget<PassageProps>('Passage', PassageView, { label: 'Steadfast', ref: 'Open the app', say: '', pray: '' });
+// The running fast on the Lock Screen and in the Dynamic Island. iOS keeps the clock going by itself, and isStale says that the time is up.
+const LiveView = (p: LiveProps, env: LiveActivityEnvironment) => {
+  'widget';
+  const white = '#FFFFFF', soft = '#FFFFFFD9', eat = p.phase === 'eat', over = !!env.isStale, hue = eat ? '#FF9A86' : '#8FA6FF', from = new Date(p.from), end = new Date(p.end);
+  const time = (size: number, color: string, width?: number) => <Text timerInterval={{ lower: from, upper: end }} countsDown modifiers={[font({ size, weight: 'heavy' }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.6), foregroundStyle(color), ...(width ? [frame({ width })] : [])]} />;
+  const bar = (color: string) => <ProgressView timerInterval={{ lower: from, upper: end }} countsDown={false} modifiers={[tint(color), labelsHidden()]} />;
+  return {
+    banner: (
+      <VStack alignment="leading" spacing={5} modifiers={[padding({ all: 16 }), activityBackgroundTint(eat ? p.warm : p.main), widgetURL('steadfast://today')]}>
+        <HStack>
+          <Text modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(soft), lineLimit(1)]}>{over ? p.over : p.label}</Text>
+          <Spacer />
+          <Text modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(soft), lineLimit(1)]}>{p.day}</Text>
+        </HStack>
+        {over ? <Text modifiers={[font({ size: 30, weight: 'heavy' }), foregroundStyle(white), lineLimit(1), minimumScaleFactor(0.6)]}>{p.line}</Text> : time(36, white)}
+        {over ? null : bar(white)}
+        <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(white), lineLimit(1), minimumScaleFactor(0.8)]}>{p.meal || p.line}</Text>
+      </VStack>
+    ),
+    compactLeading: <Image systemName={eat ? 'fork.knife' : 'sunset.fill'} color={hue} size={15} />,
+    compactTrailing: over ? <Text modifiers={[font({ size: 14, weight: 'bold' }), foregroundStyle(hue)]}>{eat ? 'Closed' : 'Eat'}</Text> : time(14, hue, 56),
+    minimal: <Image systemName={eat ? 'fork.knife' : 'sunset.fill'} color={hue} size={14} />,
+    expandedLeading: <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(hue), lineLimit(1)]}>{over ? p.over : p.label}</Text>,
+    expandedTrailing: <Text modifiers={[font({ size: 15, weight: 'medium' }), foregroundStyle(soft), lineLimit(1)]}>{p.day}</Text>,
+    expandedBottom: (
+      <VStack alignment="leading" spacing={5}>
+        {over ? null : time(32, white)}
+        {over ? null : bar(hue)}
+        <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(white), lineLimit(1), minimumScaleFactor(0.8)]}>{p.meal || p.line}</Text>
+      </VStack>
+    ),
+  };
+};
+
+export const LiveFast = createLiveActivity<LiveProps>('LiveFast', LiveView);
+export const Countdown = createWidget<CountdownProps>('Countdown', CountdownView, { phase: 'none', label: 'Take Up Daily', big: 'Set up', from: 0, end: 0, part: 0, line: 'Open the app to plan a fast', meal: '', day: 0, total: 0 });
+export const Checklist = createWidget<ChecklistProps>('Checklist', ChecklistView, { day: '', title: 'Set up your plan in Take Up Daily', items: [], done: {}, base: {} });
+export const Passage = createWidget<PassageProps>('Passage', PassageView, { label: 'Take Up Daily', ref: 'Open the app', say: '', pray: '' });

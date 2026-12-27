@@ -16,7 +16,7 @@ type Set = (f: (s: State) => State) => void;
 export const dayTitle = (d: string, t: string) => d === t ? 'Today' : d === add(t, -1) ? 'Yesterday' : fmt(d, { weekday: 'long', month: 'short', day: 'numeric', ...(d.slice(0, 4) === t.slice(0, 4) ? {} : { year: 'numeric' }) });
 
 export function DaySheet({ day: d, tab, open, s, set }: { day: string; tab?: Kind; open: (d: string | null) => void; s: State; set: Set }) {
-  const c = useTheme(), p = s.plan!, t = iso(new Date()), i = diff(p.start, d), all = everyday(p), on = all || (i >= 0 && i < p.days), l = s.log[d] || {}, food = eats(p), H = habitsOf(p).filter(h => on || h.k !== 'give'), n = H.filter(h => l.h?.[h.k]).length;
+  const c = useTheme(), p = s.plan!, t = iso(new Date()), i = diff(p.start, d), all = everyday(p), on = all || (i >= 0 && i < p.days), l = s.log[d] || {}, food = eats(p), H = habitsOf(p, d).filter(h => on || h.k !== 'give'), n = H.filter(h => l.h?.[h.k]).length;
   const made = food ? cooked(s.made).filter(x => x.date === d) : [], plan = isFood(p) && eats(p) && on ? mealsFor(s, d).filter(m => !made.some(x => x.name === m.n)) : [], kg = food && p.body ? s.weights[d]?.k : 0, near = d === t || d === add(t, -1);
   const log = (x: object) => set(o => ({ ...o, log: { ...o.log, [d]: { ...o.log[d], ...x } } })), H3 = ({ children }: { children: string }) => <T v="h2" style={{ fontSize: 18, marginTop: 26, marginBottom: 6 }}>{children}</T>;
   const go = (label: string, to: string, off: boolean) => <Pressable accessibilityRole="button" accessibilityState={{ disabled: off }} disabled={off} onPress={() => open(to)} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}><T v="b">{label}</T></Pressable>;
@@ -28,7 +28,7 @@ export function DaySheet({ day: d, tab, open, s, set }: { day: string; tab?: Kin
           <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => open(null)} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.card }}><T v="b">✕</T></Pressable></View>
         <ScrollView key={d} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}>
           <View style={{ flexDirection: 'row', borderRadius: 14, padding: 4, backgroundColor: c.card }}>{go('‹ Day before', add(d, -1), false)}{go('Day after ›', add(d, 1), d >= t)}</View>
-          <H3>{`Goals, ${n} of ${H.length} done`}</H3><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden', marginBottom: 4 }}><View style={{ height: 12, width: `${H.length ? (n / H.length) * 100 : 0}%`, backgroundColor: c.on }} /></View>
+          <H3>{`${n} of ${H.length} done`}</H3><View style={{ height: 12, borderRadius: 9, backgroundColor: c.card, overflow: 'hidden', marginBottom: 4 }}><View style={{ height: 12, width: `${H.length ? (n / H.length) * 100 : 0}%`, backgroundColor: c.on }} /></View>
           {H.map(h => <Row key={h.k} on={!!l.h?.[h.k]} label={h.n} onPress={() => log({ h: { ...l.h, [h.k]: !l.h?.[h.k] } })} />)}
           {l.stop && food ? <Note>You chose to eat early this day.</Note> : null}
           {isFood(p) && on ? <><H3>Eating times</H3><Times l={l} put={f => putLog(set, d, f)} early={windowOf(p).open} />{gap(s.log[add(d, -1)], l) ? <T v="s" dim>{`About ${Math.round(gap(s.log[add(d, -1)], l))} hours after your last bite the day before.`}</T> : null}</> : null}

@@ -9,7 +9,7 @@ export const LookContext = createContext<Look>(LOOK);
 export const useTheme = (own?: Look) => { const given = useContext(LookContext), look = own || given, sys = useColorScheme(); return paint(look, look.mode === 'auto' ? sys === 'dark' : look.mode === 'dark'); };
 
 const SIZE = { h1: { fontSize: 30, lineHeight: 34, fontWeight: '800', letterSpacing: -0.5 }, h2: { fontSize: 21, lineHeight: 26, fontWeight: '800' }, b: { fontSize: 16, lineHeight: 22, fontWeight: '700' }, p: { fontSize: 16, lineHeight: 23 }, s: { fontSize: 14, lineHeight: 20 } } as const;
-export function T({ v = 'p', dim, color, style, children, ...rest }: { v?: keyof typeof SIZE; dim?: boolean; color?: string; style?: StyleProp<TextStyle>; children: ReactNode; numberOfLines?: number; accessibilityLiveRegion?: 'polite' }) {
+export function T({ v = 'p', dim, color, style, children, ...rest }: { v?: keyof typeof SIZE; dim?: boolean; color?: string; style?: StyleProp<TextStyle>; children: ReactNode; numberOfLines?: number; accessibilityLiveRegion?: 'polite'; accessibilityLabel?: string }) {
   const c = useTheme();
   return <Text accessibilityRole={v === 'h1' || v === 'h2' ? 'header' : undefined} maxFontSizeMultiplier={1.6} style={[SIZE[v], { color: color ?? (dim ? c.dim : c.ink) }, style]} {...rest}>{children}</Text>;
 }

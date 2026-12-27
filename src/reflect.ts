@@ -18,6 +18,6 @@ export function promptFor(k: Kind, n: number, read: string, past = false): strin
   return turn(['How did today go?', 'What was hardest today, and what helped?', 'What was the best part of today?', 'What would you do differently tomorrow?']);
 }
 // What the app already knows about the day, so nobody has to write it down
-export const recap = (x: { done: number; of: number; read: string; prayed: number; made: string[] }) => [`${x.done} of ${x.of} goals`, x.read ? 'read ' + x.read : '', x.prayed ? `prayed for ${x.prayed}` : '', x.made.length ? 'made ' + x.made.join(' and ') : ''].filter(Boolean).join(', ');
+export const recap = (x: { done: number; of: number; read: string; prayed: number; made: string[] }) => [`${x.done} of ${x.of} done`, x.read ? 'read ' + x.read : '', x.prayed ? `prayed for ${x.prayed}` : '', x.made.length ? 'made ' + x.made.join(' and ') : ''].filter(Boolean).join(', ');
 // Everything written, newest day first
 export const entries = (log: Record<string, Written>, today: string, only: Kind | '' = '') => Object.keys(log).filter(d => d <= today).sort().reverse().flatMap(d => KINDS.filter(([k]) => (!only || k === only) && has(log[d], k)).map(([k, , name]) => ({ d, k, name, text: log[d][k]!.trim() })));

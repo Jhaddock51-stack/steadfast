@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const code = f => ts.transpileModule(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), { compilerOptions: { module: 'ESNext', target: 'ES2022' } }).outputText;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'steadfast-')), use = f => import(pathToFileURL(path.join(dir, f + '.mjs')).href);
-for (const f of ['body', 'colors', 'faith', 'food', 'journey', 'library', 'made', 'menu', 'plan', 'recipes', 'reflect', 'rename', 'sides']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
+for (const f of ['body', 'colors', 'disciplines', 'faith', 'food', 'journey', 'library', 'made', 'menu', 'plan', 'recipes', 'reflect', 'rename', 'sides', 'verses']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
 const P = { ...await use('body'), ...await use('plan') }, R = await use('recipes');
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok  ' + name); };
 const plan = (x = {}) => ({ ...P.newPlan(new Date(2026, 11, 22)), why: 'both', flags: ['none'], start: '2027-01-04', sched: 'omad', open: '17:30', style: 'keto', likes: ['beef', 'pork', 'poultry', 'fish', 'shell'], caf: 'keep', habits: ['pray', 'water', 'read', 'walk', 'journal'], ...x });
@@ -225,7 +225,7 @@ ok('reflection: tabs, prompts, recap and journal', () => {
   const all = Q.kindsFor(true, true), names = l => l.map(x => x[1]).join(); assert.equal(names(all), 'Prayer,Bible,Day'); assert.equal(names(Q.kindsFor(false, false)), 'Day');
   assert.equal(Q.firstOpen(undefined, all), 'pj'); assert.equal(Q.firstOpen({ pj: 'x', bj: ' ' }, all), 'bj'); assert.equal(Q.firstOpen({ pj: 'x', bj: 'x', note: 'x' }, all), 'note');
   for (let n = -14; n < 45; n++) for (const [k] of all) for (const r of ['', 'John 3']) assert.match(Q.promptFor(k, n, r), /^[A-Z].*\?$/); assert.match(Q.promptFor('bj', 0, 'John 3'), /John 3/); assert.notEqual(Q.promptFor('note', 1, ''), Q.promptFor('note', 2, ''));
-  assert.equal(Q.recap({ done: 4, of: 5, read: 'John 3', prayed: 2, made: ['Taco bowl'] }), '4 of 5 goals, read John 3, prayed for 2, made Taco bowl'); assert.equal(Q.recap({ done: 0, of: 3, read: '', prayed: 0, made: [] }), '0 of 3 goals');
+  assert.equal(Q.recap({ done: 4, of: 5, read: 'John 3', prayed: 2, made: ['Taco bowl'] }), '4 of 5 done, read John 3, prayed for 2, made Taco bowl'); assert.equal(Q.recap({ done: 0, of: 3, read: '', prayed: 0, made: [] }), '0 of 3 done');
   const log = { '2027-01-04': { note: 'old note', pj: 'p' }, '2027-01-05': { bj: ' b ', feel: 3 }, '2027-01-06': { h: { pray: true } }, '2027-01-09': { note: 'later' } };
   assert.deepEqual(Q.entries(log, '2027-01-06').map(e => e.d.slice(8) + e.k + e.text), ['05bjb', '04pjp', '04noteold note']); assert.equal(Q.entries(log, '2027-01-06', 'note').length, 1);
 });
@@ -289,7 +289,7 @@ ok('ticks from the widget reach the app, and the app wins nothing back', () => {
   const later = P.harvest({ ...s, log: { ...s.log, '2027-01-05': { h: { water: false } } } }, again); assert.equal(later.log['2027-01-05'].h.water, false);
 });
 ok('reminders', () => {
-  const s = state(), all = P.notesFor(s, at('2026-12-22')); assert.equal(all.length, 60); assert.equal(all[0].title, 'Your fast starts tomorrow'); assert.equal(all[59].title, 'Open Steadfast'); assert.ok(all.every((x, k) => !k || x.at >= all[k - 1].at));
+  const s = state(), all = P.notesFor(s, at('2026-12-22')); assert.equal(all.length, 60); assert.equal(all[0].title, 'Your fast starts tomorrow'); assert.equal(all[59].title, 'Open Take Up Daily'); assert.ok(all.every((x, k) => !k || x.at >= all[k - 1].at));
   const day = l => P.notesFor({ ...s, log: { '2027-01-05': l } }, at('2027-01-05')).filter(x => P.iso(x.at) === '2027-01-05').map(x => x.title);
   assert.equal(day({}).length, 5); assert.ok(!day({ h: { ate: true } }).includes('You can eat now')); assert.ok(!day({ stop: true }).includes('30 minutes left to eat')); assert.ok(!day({ h: { pray: true, caf: true } }).includes('Time to pray'));
   assert.equal(P.notesFor(s, at('2027-01-25')).length, 0); assert.equal(P.notesFor({ ...s, rem: { ...s.rem, on: false } }, at('2027-01-05')).length, 0);
@@ -317,5 +317,53 @@ ok('weight over time', () => {
   assert.ok(Math.abs(P.weeklyRate(w(0.5), '2027-01-14') + 0.5) < 1e-9); assert.equal(P.weightNote(b, w(0.5), '2027-01-14'), ''); assert.ok(P.weightNote(b, w(1.5), '2027-01-14').includes('faster')); assert.equal(P.weeklyRate({ '2027-01-14': { k: 90, t: 1 } }, '2027-01-01'), null);
   assert.equal(P.weighIns({ a: { k: 0, t: 2 } }).length, 0); const c = P.chart(w(0.5), 86); assert.ok(c.points.every(p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) && c.aim > 0 && c.aim < 1);
   const s = state({ body: b }, { weights: { '2027-01-06': { k: 55, t: 1 } } }), m = P.momentAt(s, at('2027-01-06', 12)); assert.equal(m.phase, 'paused'); assert.equal(m.big, 'On hold'); assert.ok(!P.notesFor(s, at('2027-01-06')).some(x => x.title === 'You can eat now')); P.countdownEntries(s, at('2027-01-06')).forEach(y => storable(y.props));
+});
+const D = await use('disciplines'), V = await use('verses'), M2 = await use('menu'), J2 = await use('journey');
+ok('disciplines fall on their own days', () => {
+  const p = plan({ mode: 'habits', start: '2027-01-01', caf: 'none', habits: ['pray', 'worship', 'sabbath'], own: ['Call mom'], when: { worship: [0], sabbath: [0], [D.ownKey('Call mom')]: [1, 3] } }), s = { ...P.blank(), plan: p };
+  const keys = d => P.habitsOf(p, d).map(h => h.k); // 2027-01-03 is a Sunday
+  assert.deepEqual(keys('2027-01-03'), ['pray', 'worship', 'sabbath']); assert.deepEqual(keys('2027-01-04'), ['pray', 'own0']); assert.deepEqual(keys('2027-01-05'), ['pray']); assert.equal(P.habitsOf(p).length, 4);
+  s.log = { '2027-01-05': { h: { pray: true } }, '2027-01-04': { h: { pray: true } } };
+  assert.equal(P.level(s, '2027-01-05'), 3); assert.equal(P.level(s, '2027-01-04'), 2); assert.equal(P.momentAt(s, at('2027-01-05', 9)).big, '1 of 1');
+  const e = P.checklistEntries(s, at('2027-01-05', 9)); assert.deepEqual(e[0].props.items.map(x => x.k), ['pray']); assert.ok(e.find(x => x.props.day === '2027-01-10').props.items.some(x => x.k === 'worship')); storable(e);
+  // A day with nothing on it does not break the streak, and a plan with only empty days ends
+  const w = { ...s, plan: { ...p, habits: ['worship'], own: [], when: { worship: [0] } }, log: { '2027-01-03': { h: { worship: true } }, '2027-01-10': { h: { worship: true } } } };
+  assert.equal(P.streak(w, '2027-01-13'), 2); assert.equal(P.momentAt(w, at('2027-01-13', 9)).big, 'Day off'); assert.equal(P.streak({ ...w, log: {} }, '2027-01-13'), 0);
+  assert.equal(P.notesFor({ ...w, rem: { ...w.rem, on: true } }, at('2027-01-13', 9)).filter(n => n.title === 'How did today go?').every(n => n.at.getDay() === 0), true);
+  assert.equal(P.notesFor({ ...s, plan: { ...p, when: { pray: [1] } }, rem: { ...s.rem, on: true } }, at('2027-01-05', 9)).filter(n => n.title === 'Time to pray').every(n => n.at.getDay() === 1), true);
+  // Without any days set, every plan from before works as it did
+  assert.deepEqual(P.habitsOf(plan(), '2027-01-05'), P.habitsOf(plan()));
+  let x = D.startWhen({}, 'worship'); assert.deepEqual(x, { worship: [0] }); x = D.flipDay(x, 'worship', 0); assert.deepEqual(x, { worship: [0] }); x = D.flipDay(x, 'worship', 3); assert.equal(D.daysText(x.worship), 'Sun, Wed');
+  x = D.flipDay({}, 'pray', 6); x = D.flipDay(x, 'pray', 0); assert.equal(D.daysText(x.pray), 'Weekdays'); for (const d of [0, 6]) x = D.flipDay(x, 'pray', d); assert.deepEqual(x, {});
+  assert.equal(new Set(D.DISCIPLINES.map(d => d[0])).size, D.DISCIPLINES.length); for (const k of ['pray', 'water', 'read', 'walk', 'journal', 'sleep']) assert.ok(P.HABITS[k]);
+});
+ok('ready-made fasts: Lent, Daniel, and fasts that are not about food', () => {
+  for (const [y, e] of [[2025, [4, 20]], [2026, [4, 5]], [2027, [3, 28]], [2028, [4, 16]], [2030, [4, 21]], [2038, [4, 25]]]) assert.deepEqual(D.easter(y), e);
+  assert.equal(D.ashWednesday('2026-12-26'), '2027-02-10'); assert.equal(D.ashWednesday('2027-02-10'), '2027-02-10'); assert.equal(D.ashWednesday('2027-02-11'), '2028-03-01'); assert.equal(P.add('2027-02-10', D.LENT - 1), '2027-03-27');
+  const lent = plan({ preset: 'lent', aside: true, sched: 'two', style: '', likes: [], start: '2027-02-10', days: D.LENT, give: ['Social media'] }), s = { ...P.blank(), plan: lent };
+  assert.equal(P.isFood(lent), false); assert.equal(P.eats(lent), false); assert.ok(P.maxDays(lent) >= D.LENT); assert.equal(P.habitsOf(lent)[0].k, 'give'); assert.equal(P.momentAt(s, at('2027-02-12', 12)).big, '3 of 46'); assert.equal(P.liveNow(s, at('2027-02-12', 12)), null); storable(P.countdownEntries(s, at('2027-02-12', 12))); storable(P.passageEntries(s, at('2027-02-12', 12)));
+  assert.equal(P.toEveryday(lent, '2027-03-28').aside, false);
+  // Nothing that belongs outside a Daniel Fast gets onto the plate
+  const dan = plan({ preset: 'daniel', sched: 'twelve', open: '07:00', style: 'plant', likes: ['beans', 'tofu'], caf: 'none', cook: 0 }), ds = state(); ds.plan = dan; const l = P.weekOf(ds, dan.start, 21), bad = new Set(D.NOT_WHOLE);
+  assert.ok(P.matching(dan).length >= 12); assert.equal(l.length, 63); for (const m of l) for (const i of P.plateItems(m)) { assert.ok(!bad.has(i.name), i.name); assert.ok(['', 'beans', 'tofu'].includes(F.META[i.name][2]), i.name); assert.notEqual(F.META[i.name][0], 'D'); }
+  assert.ok(M2.options('side', { style: 'plant', likes: ['beans', 'tofu'], avoid: [], cook: 0 }).length > M2.options('side', P.want(dan)).length);
+  // The answers about safety still rule
+  assert.equal(P.isFood(plan({ flags: ['preg'], preset: 'dark' })), false); assert.equal(P.limited(plan({ flags: ['dm'], preset: 'dark' })), true); for (const x of D.PRESETS.filter(x => x.k === 'dark' || x.k === 'first')) assert.ok(x.hard);
+  assert.match(P.inviteText(dan, '2026-12-30'), /a Daniel Fast from January 4 to January 24/); assert.ok(!P.inviteText({ ...dan, aim: 'my secret' }, '2027-01-05').includes('secret'));
+});
+ok('Scripture memory', () => {
+  assert.equal(V.VERSES.length, 25); for (const x of V.VERSES) assert.ok(x.ref && x.kjv.length > 40 && x.web.length > 40 && !/[\[\]#|_]/.test(x.kjv + x.web), x.ref);
+  assert.match(V.VERSES[0].kjv, /take up his cross daily/);
+  let v = {}, d = '2027-01-04'; assert.equal(V.verseFor(v, d), 'Luke 9:23');
+  v = V.saidIt(v, 'Luke 9:23', d, 1); assert.equal(V.verseFor(v, d), 'Luke 9:23'); assert.equal(V.progressText(v['Luke 9:23']), 'Said from memory on 1 of 3 days'); assert.deepEqual(V.saidIt(v, 'Luke 9:23', d, 2)['Luke 9:23'].ok, []);
+  v = V.saidIt(v, 'Luke 9:23', '2027-01-05', 2); v = V.saidIt(v, 'Luke 9:23', '2027-01-07', 3); assert.equal(V.known(v).length, 1); assert.equal(V.verseFor(v, '2027-01-08'), 'Psalm 119:11'); assert.equal(V.verseFor(v, '2027-01-11'), 'Luke 9:23'); assert.equal(V.againText(v['Luke 9:23'], '2027-01-10'), 'Say it again tomorrow');
+  v = V.learn(v, 'Romans 5:8', '2027-01-08', 'My own words', 4); assert.equal(V.verseFor(v, '2027-01-08'), 'Romans 5:8'); assert.equal(V.textOf(v, 'Romans 5:8', 'kjv'), 'My own words'); v = V.dropVerse(v, 'Romans 5:8', 5); assert.equal(V.verseFor(v, '2027-01-08'), 'Psalm 119:11');
+  const t = 'Be still, and know that I am God.'; assert.equal(V.mask(t, 0), t); assert.equal(V.mask(t, 1), 'Be _____, and know ____ I am ___.'); assert.equal(V.mask(t, 3), 'B_ s____, a__ k___ t___ I a_ G__.'); assert.ok(!/[a-z]/i.test(V.mask(t, 4))); assert.equal(V.STEPS.length, 5);
+  const s = { ...state({ when: { worship: [0], bad: 'x' }, preset: 'daniel' }), verses: v, words: 'web' }, b = J2.readBackup(J2.backupText(s, d)); assert.deepEqual(b.data.verses, v); assert.equal(b.data.words, 'web'); assert.deepEqual(b.data.plan.when, { worship: [0] }); assert.equal(b.data.plan.preset, 'daniel');
+  assert.equal(J2.lookBack({ log: {}, habits: [], made: {}, prayers: {}, reads: {}, verses: v, weights: {}, from: '2027-01-04', to: '2027-01-10' }).verses, 1);
+});
+ok('the live countdown', () => {
+  const s = state(), l = P.liveNow(s, at('2027-01-05', 12)); assert.equal(l.phase, 'fast'); assert.equal(l.end, at('2027-01-05', 17, 30).getTime()); assert.equal(l.day, 'Day 2 of 21'); storable(l);
+  assert.equal(P.liveNow(s, at('2027-01-05', 8)), null); assert.ok(P.liveNow(s, at('2027-01-05', 9, 30))); assert.equal(P.liveNow(s, at('2027-01-05', 18)).phase, 'eat'); assert.equal(P.liveNow({ ...s, rem: { ...s.rem, live: false } }, at('2027-01-05', 12)), null); assert.equal(P.liveNow({ ...s, log: { '2027-01-05': { stop: true } } }, at('2027-01-05', 12)), null); assert.equal(P.liveNow(P.blank()), null); assert.equal(P.liveNow(s, at('2027-01-02', 12)), null);
 });
 console.log(`\n${n} checks passed`);

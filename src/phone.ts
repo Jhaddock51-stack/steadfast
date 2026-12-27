@@ -1,8 +1,9 @@
+import { AppState } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import { addUserInteractionListener } from 'expo-widgets';
-import { checklistEntries, countdownEntries, notesFor, passageEntries, type ChecklistProps, type State } from './plan';
-import { Checklist, Countdown, Passage } from './widgets';
+import { checklistEntries, countdownEntries, liveNow, notesFor, passageEntries, type ChecklistProps, type State } from './plan';
+import { Checklist, Countdown, LiveFast, Passage } from './widgets';
 
 // Everything that touches the iPhone itself: alerts, widgets, the tap feel.
 
@@ -39,5 +40,15 @@ export async function widgetEntries(): Promise<{ props: Partial<ChecklistProps> 
 }
 export function drawWidgets(s: State) {
   try { Countdown.updateTimeline(countdownEntries(s)); Checklist.updateTimeline(checklistEntries(s)); Passage.updateTimeline(passageEntries(s)); } catch (e) { console.warn('Could not draw the widgets', e); }
+}
+// The live countdown. An app may only start one while it is open, so each time it comes to the front the running one is brought up to date.
+export const hasLive = true;
+export function drawLive(s: State) {
+  try {
+    const p = liveNow(s), [now, ...more] = LiveFast.getInstances(), off = (x: { end: (d: 'immediate') => Promise<void> }) => { x.end('immediate').catch(() => {}); };
+    more.forEach(off);
+    if (!p) { if (now) off(now); return; }
+    if (now) now.update(p, new Date(p.end)).catch(() => {}); else if (AppState.currentState === 'active') LiveFast.start(p, 'steadfast://today', new Date(p.end));
+  } catch (e) { console.warn('No live countdown', e); } // turned off in Settings, or not supported on this iPhone
 }
 export const onWidgetTap = (f: () => void) => { const sub = addUserInteractionListener(e => { if (e.source === 'Checklist') f(); }); return () => sub.remove(); };

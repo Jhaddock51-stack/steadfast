@@ -9,7 +9,7 @@ export type Recipe = { n: string; set: 'k' | 'r' | ''; a: number; total: number;
 // Kept by name. own: the person's recipe, otherwise a change to one of ours. off: taken back, kept so that another device learns of it.
 export type Saved = { a: number; total: number; items: Part[]; pantry: string; steps: string[]; own: boolean; since: string; t: number; off?: boolean; title?: string };
 export type Recipes = Record<string, Saved>;
-export type Want = { style: string; likes: string[]; avoid: string[]; cook: number }; // cook: the most active minutes, 0 for any
+export type Want = { style: string; likes: string[]; avoid: string[]; cook: number; not?: string[] }; // cook: the most active minutes, 0 for any. not: foods the plan leaves out
 export type Rated = Record<string, { r: number; off?: boolean }>; // made.ts, by "date|name"
 
 export const BUILT_IN: Recipe[] = LIBRARY.split('\n').map(l => { const [n, set, a, total, foods, pantry, steps] = l.split('|'); return { n, set: set as 'k' | 'r', a: +a, total: +total, items: foods.split(',').map(x => { const k = x.lastIndexOf(' '); return [x.slice(0, k), +x.slice(k + 1)] as Part; }), pantry, steps: steps.split(' / ') }; });
@@ -49,7 +49,7 @@ export function facts(r: Recipe): Facts {
 }
 export const fits = (r: Recipe, style: string) => { const f = facts(r); return style === 'keto' ? f.keto : style === 'med' ? f.med : style === 'plant' ? f.plant : f.any; };
 export const blocked = (r: Recipe, w: Want) => facts(r).allergens.filter(a => w.avoid.includes(a));
-export const pool = (w: Want, saved?: Recipes) => library(saved).filter(r => fits(r, w.style) && !blocked(r, w).length && (!w.cook || r.a <= w.cook) && facts(r).groups.every(g => w.likes.includes(g)) && (!!facts(r).main || !!r.own));
+export const pool = (w: Want, saved?: Recipes) => library(saved).filter(r => fits(r, w.style) && !r.items.some(([n]) => w.not?.includes(n)) && !blocked(r, w).length && (!w.cook || r.a <= w.cook) && facts(r).groups.every(g => w.likes.includes(g)) && (!!facts(r).main || !!r.own));
 // How one serving measures up. The limits leave room for the rest of the day.
 const cups = (v: number) => { const n = Math.round(v * 10) / 10; return `${n} ${n === 1 ? 'cup' : 'cups'}`; };
 export type Check = { label: string; value: string; ok: boolean; say: string };
