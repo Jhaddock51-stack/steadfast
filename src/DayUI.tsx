@@ -17,7 +17,7 @@ export const dayTitle = (d: string, t: string) => d === t ? 'Today' : d === add(
 
 export function DaySheet({ day: d, tab, open, s, set }: { day: string; tab?: Kind; open: (d: string | null) => void; s: State; set: Set }) {
   const c = useTheme(), p = s.plan!, t = iso(new Date()), i = diff(p.start, d), all = everyday(p), on = all || (i >= 0 && i < p.days), l = s.log[d] || {}, food = eats(p), H = habitsOf(p).filter(h => on || h.k !== 'give'), n = H.filter(h => l.h?.[h.k]).length;
-  const made = food ? cooked(s.made).filter(x => x.date === d) : [], plan = isFood(p) && on ? mealsFor(s, d).filter(m => !made.some(x => x.name === m.n)) : [], kg = food && p.body ? s.weights[d]?.k : 0, near = d === t || d === add(t, -1);
+  const made = food ? cooked(s.made).filter(x => x.date === d) : [], plan = isFood(p) && eats(p) && on ? mealsFor(s, d).filter(m => !made.some(x => x.name === m.n)) : [], kg = food && p.body ? s.weights[d]?.k : 0, near = d === t || d === add(t, -1);
   const log = (x: object) => set(o => ({ ...o, log: { ...o.log, [d]: { ...o.log[d], ...x } } })), H3 = ({ children }: { children: string }) => <T v="h2" style={{ fontSize: 18, marginTop: 26, marginBottom: 6 }}>{children}</T>;
   const go = (label: string, to: string, off: boolean) => <Pressable accessibilityRole="button" accessibilityState={{ disabled: off }} disabled={off} onPress={() => open(to)} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}><T v="b">{label}</T></Pressable>;
   return (

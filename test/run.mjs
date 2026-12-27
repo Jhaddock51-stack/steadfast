@@ -156,6 +156,14 @@ ok('a course can be changed, left out and brought back, and the rest stays', () 
   const m = { [id + '.side']: other.n, junk: 'x', [id + '.end']: 5 }; assert.deepEqual(J.readBackup(J.backupText({ ...s, menu: m }, '2027-01-05')).data.menu, { [id + '.side']: other.n });
   assert.deepEqual(P.freshSides({ sides: { a: 1 } }), { sides: {} }); assert.deepEqual(P.freshSides({ menu: {} }), {});
 });
+ok('just the fast: no food questions, no meals, everything else works', () => {
+  const s = state({ meals: 'no', style: '', likes: [], avoid: [], caf: '', body: null, start: '2027-01-08' }), p = s.plan, now = new Date(2027, 0, 8, 14);
+  assert.ok(P.isFood(p) && !P.eats(p)); assert.deepEqual(P.weekOf(s, p.start), []); assert.deepEqual(P.mealsFor({ ...s, plan: { ...p, likes: ['beef'], style: 'keto' } }, p.start), []); // answers from before are kept, not used
+  const m = P.momentAt(s, now); assert.ok(m.end > now.getTime()); assert.equal(m.meal, ''); assert.ok(!P.habitsOf(p).some(h => h.k === 'caf')); assert.ok(P.habitsOf(p).some(h => h.k === 'ate'));
+  for (const x of P.remindersFor ? P.remindersFor(s, now) : []) assert.ok(!/undefined|null/.test(x.title + x.body));
+  const b = J.readBackup(J.backupText(s, '2027-01-08')); assert.equal(b.data.plan.meals, 'no');
+  assert.ok(P.eats(plan())); assert.ok(P.weekOf(state({ meals: 'yes' }), '2027-01-04').length === 7); // plans from before keep their meals
+});
 ok('extras', () => {
   const e = { style: 'keto', avoid: [], aim: 2000 }; let x = SD.change(undefined, 'Almonds', 1); assert.deepEqual(x, { Almonds: 1 }); for (let k = 0; k < 9; k++) x = SD.change(x, 'Almonds', 1); assert.equal(x.Almonds, SD.MOST); assert.equal(SD.sideText(SD.onPlate({ Almonds: 1 }, e)[0]), '1 oz almonds'); assert.equal(SD.sideText(SD.onPlate({ Eggs: 1 }, e)[0]), '2 large eggs'); assert.deepEqual(SD.change({ Almonds: 1 }, 'Almonds', -1), {});
   assert.deepEqual(SD.onPlate({ Almonds: 1, Nope: 4, 'Brown rice': 1 }, { style: 'keto', avoid: ['n'] }), []); // left out since, unknown, or not in the plan
