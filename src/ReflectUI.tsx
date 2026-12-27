@@ -13,7 +13,7 @@ import { Chip, st, T, useTheme } from './ui';
 type Set = (f: (s: State) => State) => void;
 const kindsOf = (p: Plan) => { const faith = p.why !== 'health'; return kindsFor(faith || p.habits.includes('pray'), faith || p.habits.includes('read')); };
 export function Reflection({ s, set, d, tab }: { s: State; set: Set; d: string; tab?: Kind }) {
-  const c = useTheme(), p = s.plan!, l = s.log[d] || {}, kinds = kindsOf(p), [k, go] = useState<Kind>(() => tab || firstOpen(l, kinds)), n = diff(p.start, d), read = readOn(s.reads, d).map(x => x.ref).join(', '), H = habitsOf(p).filter(h => (n >= 0 && n < p.days) || h.k !== 'give');
+  const c = useTheme(), p = s.plan!, l = s.log[d] || {}, kinds = kindsOf(p), [k, go] = useState<Kind>(() => tab || firstOpen(l, kinds)), n = diff(p.start, d), read = readOn(s.reads, d).map(x => x.ref).join(', '), H = habitsOf(p, d).filter(h => (n >= 0 && n < p.days) || h.k !== 'give');
   const put = (x: object) => set(o => ({ ...o, log: { ...o.log, [d]: { ...o.log[d], ...x } } }));
   // The first words of the day also tick "Write a few lines", when that is a goal
   const write = (v: string) => set(o => { const was = o.log[d] || {}, now = { ...was, [k]: v }; return { ...o, log: { ...o.log, [d]: !anyWords(was) && anyWords(now) && o.plan!.habits.includes('journal') ? { ...now, h: { ...was.h, journal: true } } : now } }; });

@@ -7,3 +7,5 @@ export const planAlerts = async (_: State) => {};
 export const widgetEntries = async () => [];
 export const drawWidgets = (_: State) => {};
 export const onWidgetTap = (_: () => void) => () => {};
+export const hasLive = true;
+export const drawLive = (_: State) => {};

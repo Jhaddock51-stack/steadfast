@@ -1,6 +1,7 @@
 // All the rules of a plan: who may fast, when to eat, what to eat, what to tick. No UI and no phone APIs here, so it can be tested alone.
 
 import { currentKg, targets, tooLight, type Body, type Weights } from './body';
+import { DISCIPLINES, isDue, NOT_WHOLE, ownKey, PRESETS, type Preset, type When } from './disciplines';
 import { nextUp, refOf, type Prayers, type Reading, type Reads } from './faith';
 import { LOOK, paint, type Look } from './colors';
 import type { Item } from './food';
@@ -8,6 +9,7 @@ import { coursesOf, menuFor, type Course, type Menus } from './menu';
 import { onPlate, plateKcal, roundOut, short, type Eater, type Plate, type Sides } from './sides';
 import { eatSpan, passageFor } from './journey';
 import type { Made } from './made';
+import type { Verses, Words } from './verses';
 import { gramsOf, nameOf, blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
 export type Why = 'faith' | 'health' | 'both';
 export type Sched = 'omad' | 'two' | 'ten' | 'twelve';
@@ -18,13 +20,15 @@ export type Plan = {
   people?: number; cook?: number; // who eats at home, oneself included, and the most active minutes for a meal (0 for any)
   likes: string[]; avoid: string[]; caf: 'keep' | 'taper' | 'none' | ''; cut: string; habits: string[]; own: string[]; give: string[]; body?: Body | null;
   meals?: 'yes' | 'no'; // no: only the fast and the goals, with no food questions asked and no meals planned. Plans from before this existed have meals.
+  preset?: Preset | ''; aside?: boolean; // aside: a fast from something other than food, by choice
+  when?: When; // the days of the week for each discipline. None means every day
   aim?: string; // what this fast is for, in the person's own words
 };
 export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number; e?: string; x?: string; f?: boolean }; // note, pj, bj and feel: see reflect.ts. e and x: first and last bite. f: the day's passage was read
-export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string };
-export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; sides: Sides; menu: Menus; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders; look: Look };
+export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string; live?: boolean }; // live: the countdown on the Lock Screen, on unless turned off
+export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; sides: Sides; menu: Menus; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; verses: Verses; words: Words; rem: Reminders; look: Look };
 
-export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, sides: {}, menu: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' }, look: LOOK });
+export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, sides: {}, menu: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', verses: {}, words: 'kjv', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' }, look: LOOK });
 
 /* ---- dates: a day is "2027-01-04" in the phone's own calendar ---- */
 export const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -51,8 +55,8 @@ export const SCHED: Record<Sched, { n: string; d: string; len: number; open: str
 export const STYLE: Record<Style, { n: string; d: string }> = { keto: { n: 'Keto', d: 'Very low carb, about 20 to 30 g net a day' }, med: { n: 'Mediterranean', d: 'Fish, beans, vegetables, olive oil' }, plant: { n: 'Plants only', d: 'Similar to a Daniel fast' }, any: { n: 'Balanced', d: 'No food rules, just solid meals' } };
 export const PROT: Record<string, string> = { beef: 'Beef', poultry: 'Chicken and turkey', pork: 'Pork', fish: 'Fish', shell: 'Shrimp', eggs: 'Eggs', beans: 'Beans and lentils', tofu: 'Tofu' };
 export const ALLERGY: Record<string, string> = { d: 'Dairy', e: 'Egg', f: 'Fish', s: 'Shellfish', n: 'Nuts', y: 'Soy', g: 'Gluten', t: 'Sesame' };
-export const HABITS: Record<string, string> = { pray: 'Pray', water: 'Drink water through the day', read: 'Read scripture or a book', walk: 'Take an easy walk', journal: 'Write a few lines', sleep: 'In bed on time' };
-const SHORT: Record<string, string> = { pray: 'Pray', water: 'Water', read: 'Read', walk: 'Walk', journal: 'Write', sleep: 'Bed on time', caf: 'Caffeine done', ate: 'Full meal', give: 'Set aside' };
+export const HABITS: Record<string, string> = Object.fromEntries(DISCIPLINES.map(d => [d[0], d[1]]));
+const SHORT: Record<string, string> = { ...Object.fromEntries(DISCIPLINES.map(d => [d[0], d[2]])), caf: 'Caffeine done', ate: 'Full meal', give: 'Set aside' };
 export const COOK: [number, string][] = [[15, 'Up to 15 min'], [20, 'Up to 20 min'], [30, 'Up to 30 min'], [0, 'Any']];
 export const GIVE = ['Social media', 'TV and streaming', 'Video games', 'Online shopping', 'Music and podcasts'];
 
@@ -61,18 +65,18 @@ export type Slot = Recipe & { id: string };
 /* ---- the plan ---- */
 export const newPlan = (now = new Date()): Plan => {
   const t = iso(now), first = iso(new Date(now.getFullYear(), now.getMonth() + 1, 1));
-  return { mode: '', why: '', flags: [], cleared: false, asked: false, days: 21, start: diff(t, first) <= 14 ? first : add(t, 7), sched: '', open: '17:30', style: '', likes: [], avoid: [], caf: '', cut: '12:00', habits: ['water'], own: [], give: [] };
+  return { mode: '', why: 'faith', flags: [], cleared: false, asked: false, days: 21, start: diff(t, first) <= 14 ? first : add(t, 7), sched: '', open: '17:30', style: '', likes: [], avoid: [], caf: '', cut: '12:00', habits: ['pray', 'read'], own: [], give: [] };
 };
 export const kind = (p: Plan): 'rest' | 'ask' | 'ok' => p.flags.some(x => FLAGS.find(r => r[0] === x)?.[2] === 'stop') ? 'rest' : p.flags.some(x => x !== 'none') ? 'ask' : 'ok';
 export const limited = (p: Plan) => kind(p) === 'ask' && !p.cleared;
-export const maxDays = (p: Plan) => kind(p) !== 'rest' && p.sched === 'omad' ? 30 : 40;
+export const maxDays = (p: Plan) => !isFood(p) ? 50 : p.sched === 'omad' ? 30 : 40; // 50 leaves room for Lent
 export const everyday = (p: Plan) => p.mode === 'habits';
-export const isFood = (p: Plan) => kind(p) !== 'rest' && !everyday(p); // a fast from food
+export const isFood = (p: Plan) => kind(p) !== 'rest' && !p.aside && !everyday(p); // a fast from food
 // Meals, portions and weight stay useful after a fast, for someone who chose a way of eating
-export const eats = (p: Plan) => p.meals !== 'no' && kind(p) !== 'rest' && (!everyday(p) || (!!p.style && p.likes.length > 0));
+export const eats = (p: Plan) => p.meals !== 'no' && kind(p) !== 'rest' && (isFood(p) || (!!p.style && p.likes.length > 0));
 // Ends the fast and keeps the goals. One meal a day belongs to a fast, so meal ideas go to two.
-export const toEveryday = (p: Plan, today: string): Plan => ({ ...p, mode: 'habits', start: today, sched: p.sched === 'omad' ? 'two' : p.sched });
-export const toFast = (p: Plan, now = new Date()): Plan => { const n = newPlan(now); return { ...p, mode: 'fast', start: n.start, days: n.days, aim: '' }; };
+export const toEveryday = (p: Plan, today: string): Plan => ({ ...p, mode: 'habits', preset: '', aside: false, start: today, sched: p.sched === 'omad' ? 'two' : p.sched });
+export const toFast = (p: Plan, now = new Date()): Plan => { const n = newPlan(now); return { ...p, mode: 'fast', start: n.start, days: n.days, aim: '', preset: '', aside: false }; };
 export const windowOf = (p: Plan) => { const s = SCHED[(p.sched || 'twelve') as Sched], open = mins(p.open); return { open, len: s.len, close: open + s.len, meals: s.meals }; };
 // An eating window never runs past midnight.
 export const fitOpen = (p: Plan) => { const s = SCHED[(p.sched || 'twelve') as Sched]; return hm(Math.min(mins(p.open), 1439 - s.len)); };
@@ -81,9 +85,11 @@ export const fitOpen = (p: Plan) => { const s = SCHED[(p.sched || 'twelve') as S
 export const ateOn = (s: State, d: string) => { const w = windowOf(s.plan!); return eatSpan(s.log[d], w.open, w.len, w.meals); };
 
 export type Habit = { k: string; n: string; short: string };
-export function habitsOf(p: Plan): Habit[] {
-  const r: Habit[] = p.habits.filter(h => HABITS[h]).map(h => ({ k: h, n: HABITS[h], short: SHORT[h] }));
-  p.own.forEach((t, i) => r.push({ k: 'own' + i, n: t, short: t }));
+// With a date, only what falls on that day
+export function habitsOf(p: Plan, date = ''): Habit[] {
+  const on = (k: string) => !date || isDue(p.when, k, date);
+  const r: Habit[] = p.habits.filter(h => HABITS[h] && on(h)).map(h => ({ k: h, n: HABITS[h], short: SHORT[h] }));
+  p.own.forEach((t, i) => on(ownKey(t)) && r.push({ k: 'own' + i, n: t, short: t }));
   if (everyday(p)) return p.caf === 'keep' && kind(p) !== 'rest' ? [...r, { k: 'caf', n: 'Caffeine finished by ' + clock(mins(p.cut)), short: SHORT.caf }] : r;
   if (!isFood(p)) return [{ k: 'give', n: 'Set aside: ' + (p.give.join(', ') || 'my choice'), short: SHORT.give }, ...r];
   if (p.caf === 'keep') r.push({ k: 'caf', n: 'Caffeine finished by ' + clock(mins(p.cut)), short: SHORT.caf });
@@ -91,7 +97,10 @@ export function habitsOf(p: Plan): Habit[] {
   r.push({ k: 'ate', n: windowOf(p).meals > 1 ? 'Ate full meals' : 'Ate a full meal', short: windowOf(p).meals > 1 ? 'Full meals' : 'Full meal' });
   return r;
 }
-export const want = (p: Plan): Want => ({ style: p.style || 'any', likes: p.likes, avoid: p.avoid, cook: p.cook ?? 30 });
+export const want = (p: Plan): Want => ({ style: p.style || 'any', likes: p.likes, avoid: p.avoid, cook: p.cook ?? 30, ...(p.preset === 'daniel' && !everyday(p) ? { not: NOT_WHOLE } : {}) });
+export const presetName = (p: Plan) => PRESETS.find(x => x.k === p.preset && x.k !== 'own')?.n || '';
+// Does this discipline fall on that day? For the history, where a day off is not a miss.
+export const dueOn = (p: Plan, k: string, date: string) => isDue(p.when, k.startsWith('own') ? ownKey(p.own[+k.slice(3)] || '') : k, date);
 export const matching = (p: Plan, saved?: Recipes) => pool(want(p), saved);
 // A day's meals: the app's picks, with the swaps on top. A swap holds the name of a recipe.
 export function mealsFor(s: State, date: string): Slot[] {
@@ -127,9 +136,15 @@ export const eaterOf = (s: State): Eater => { const p = s.plan!, t = target(s); 
 const carbsOf = (s: State) => 30 / windowOf(s.plan!).meals; // net carbs a keto plate may hold
 // Fills up a plate that the person has changed
 export const roundMeal = (s: State, m: Planned): Plate => roundOut(m.r, m.mine, m.plate, eaterOf(s), carbsOf(s), [], m.with);
+// Goes out through the iPhone's own share sheet
+export function inviteText(p: Plan, today: string): string {
+  if (everyday(p)) return 'I’m working on keeping some daily disciplines: ' + habitsOf(p).filter(h => !h.k.startsWith('own') && h.k !== 'caf').map(h => HABITS[h.k].toLowerCase()).join(', ') + '. Want to do it with me, and check in once a week?';
+  const what = presetName(p) === 'Daniel Fast' ? 'a Daniel Fast' : p.preset === 'lent' ? 'a fast for Lent' : `a ${p.days}-day fast`, on = (d: string) => fmt(d, { month: 'long', day: 'numeric' }), end = on(add(p.start, p.days - 1));
+  return stage(p, today) === 'on' ? `I’m on day ${diff(p.start, today) + 1} of ${what}, until ${end}. Would you pray for me?` : `I’m doing ${what} from ${on(p.start)} to ${end}. Would you pray for me, or join me?`;
+}
 export const stage = (p: Plan, today: string): 'prep' | 'on' | 'done' => { if (everyday(p)) return 'on'; const i = diff(p.start, today); return i < 0 ? 'prep' : i < p.days ? 'on' : 'done'; };
 export function rules(p: Plan): string[] {
-  if (everyday(p)) return ['Three or four goals you’ll really do beat eight you won’t.', 'A missed day is only a missed day. Pick it up tomorrow.', 'Change your goals any time with Edit plan.'];
+  if (everyday(p)) return ['Three or four you’ll really do beat eight you won’t.', 'A missed day is only a missed day. Pick it up tomorrow.', 'Change your disciplines, and the days they fall on, any time with Edit plan.'];
   if (!isFood(p)) return ['Eat and drink as you normally do.', 'When you reach for what you set aside, pause or pray instead.', 'A missed day is only a missed day. Pick it up tomorrow.'];
   const r = [windowOf(p).meals === 1 ? 'Stretch the meal over about 2 hours. Start small, then eat a full plate.' : 'Eat real meals in your window, not just snacks.', 'Put protein on the plate first, then vegetables, then fats.'];
   if (p.style === 'keto') r.push('Keep net carbs near 20 to 30 g.', p.flags.includes('none') ? 'Headache or fatigue early on often eases with fluids and salted broth.' : 'Ask your clinician before adding extra salt.');
@@ -138,10 +153,10 @@ export function rules(p: Plan): string[] {
   if (p.caf === 'keep') r.push('Have water before caffeine. It hits harder on an empty stomach.');
   return r;
 }
-export const doneCount = (s: State, d: string) => { const h = s.log[d]?.h || {}; return habitsOf(s.plan!).filter(x => h[x.k]).length; };
-export const level = (s: State, d: string) => { const n = doneCount(s, d), t = habitsOf(s.plan!).length; return !n ? 0 : n === t ? 3 : n * 2 >= t ? 2 : 1; };
-// Days in a row with at least one goal ticked. Today counts once something is ticked, and does not break the streak before that.
-export const streak = (s: State, today: string) => { let d = doneCount(s, today) ? today : add(today, -1), n = 0; while (doneCount(s, d)) { n++; d = add(d, -1); } return n; };
+export const doneCount = (s: State, d: string) => { const h = s.log[d]?.h || {}; return habitsOf(s.plan!, d).filter(x => h[x.k]).length; };
+export const level = (s: State, d: string) => { const n = doneCount(s, d), t = habitsOf(s.plan!, d).length; return !n ? 0 : n === t ? 3 : n * 2 >= t ? 2 : 1; };
+// Days in a row with at least one ticked. Today counts once something is ticked, and does not break the streak before that. A day with nothing on it is passed over.
+export const streak = (s: State, today: string) => { let d = doneCount(s, today) ? today : add(today, -1), n = 0; for (let k = 0; k < 4000; k++, d = add(d, -1)) { if (doneCount(s, d)) n++; else if (habitsOf(s.plan!, d).length) break; } return n; };
 // The days that Progress looks at: the whole fast, or the last five weeks. past: the days that count, from the first one with anything ticked.
 export function progressDays(s: State, today: string): { all: string[]; past: string[] } {
   const p = s.plan!;
@@ -153,9 +168,9 @@ export function progressDays(s: State, today: string): { all: string[]; past: st
 export type Moment = { phase: 'none' | 'prep' | 'fast' | 'eat' | 'paused' | 'done' | 'rest'; label: string; big: string; from: number; end: number; part: number; line: string; meal: string; day: number; total: number };
 export function momentAt(s: State, at: Date): Moment {
   const p = s.plan, base = { from: 0, end: 0, line: '', meal: '', day: 0, total: p?.days || 0 };
-  if (!p) return { ...base, phase: 'none', label: 'Steadfast', big: 'Set up', part: 0, line: 'Open the app to plan a fast' };
+  if (!p) return { ...base, phase: 'none', label: 'Take Up Daily', big: 'Set up', part: 0, line: 'Open the app to plan a fast' };
   const t = iso(at), i = diff(p.start, t), w = windowOf(p), now = at.getTime();
-  if (everyday(p)) { const n = habitsOf(p).length, k = doneCount(s, t); return { ...base, total: 0, day: k, phase: 'rest', label: 'Goals today', big: `${k} of ${n}`, part: n ? k / n : 0, line: n && k === n ? 'All done' : 'Keep it going' }; }
+  if (everyday(p)) { const n = habitsOf(p, t).length, k = doneCount(s, t); return { ...base, total: 0, day: k, phase: 'rest', label: 'Done today', big: n ? `${k} of ${n}` : 'Day off', part: n ? k / n : 1, line: !n ? 'Nothing on the list today' : k === n ? 'All done' : 'Keep it going' }; }
   const day = Math.max(0, Math.min(p.days, i + 1)), mealName = (d: string) => dish(s, d), win = clock(w.open) + ' to ' + clock(w.close);
   if (i < 0) return { ...base, day, phase: 'prep', label: 'Until day 1', big: -i === 1 ? '1 day' : -i + ' days', part: Math.max(0.03, 1 + i / 14), line: 'Starts ' + fmt(p.start, { weekday: 'short', month: 'short', day: 'numeric' }) };
   const ate = ateOn(s, t), last = ateOn(s, add(t, -1)), open = dayDate(t, ate.from).getTime(), close = dayDate(t, ate.to).getTime();
@@ -170,6 +185,15 @@ export function momentAt(s: State, at: Date): Moment {
 
 /* ---- widget timelines ---- */
 export type CountdownProps = { phase: string; label: string; big: string; from: number; end: number; part: number; line: string; meal: string; day: number; total: number; main?: string; warm?: string };
+// The live countdown. iOS runs one for up to 8 hours, so it starts once the end is that near. null: nothing to count.
+export type LiveProps = { phase: string; label: string; from: number; end: number; line: string; meal: string; day: string; over: string; main: string; warm: string };
+export const LIVE_HOURS = 8;
+export function liveNow(s: State, now = new Date()): LiveProps | null {
+  if (!s.plan || s.rem.live === false) return null;
+  const m = momentAt(s, now), c = paint(s.look, false);
+  if ((m.phase !== 'fast' && m.phase !== 'eat') || m.end - now.getTime() > LIVE_HOURS * 36e5) return null;
+  return { phase: m.phase, label: m.phase === 'eat' ? 'Left to eat' : 'Until you eat', from: m.from, end: m.end, line: m.line, meal: m.meal, day: `Day ${m.day} of ${m.total}`, over: m.phase === 'eat' ? 'Eating window closed' : 'You can eat now', main: c.main, warm: c.eat };
+}
 export type ChecklistProps = { day: string; title: string; items: { k: string; n: string }[]; done: Record<string, boolean>; base: Record<string, boolean>; light?: string; dark?: string };
 // iOS draws these ahead of time, so the widget stays right for the whole plan even if the app is never opened.
 export function countdownEntries(s: State, now = new Date()): { date: Date; props: CountdownProps }[] {
@@ -186,14 +210,14 @@ export function countdownEntries(s: State, now = new Date()): { date: Date; prop
 }
 export function checklistEntries(s: State, now = new Date()): { date: Date; props: ChecklistProps }[] {
   const p = s.plan, t = iso(now), accent = { light: paint(s.look, false).on, dark: paint(s.look, true).on };
-  if (!p) return [{ date: now, props: { ...accent, day: '', title: 'Set up your plan in Steadfast', items: [], done: {}, base: {} } }];
-  const n = everyday(p) ? 14 : Math.max(1, Math.min(60, diff(t, add(p.start, p.days)) + 1)), all = habitsOf(p);
+  if (!p) return [{ date: now, props: { ...accent, day: '', title: 'Set up your plan in Take Up Daily', items: [], done: {}, base: {} } }];
+  const n = everyday(p) ? 14 : Math.max(1, Math.min(60, diff(t, add(p.start, p.days)) + 1));
   return Array.from({ length: n }, (_, k) => {
     const d = add(t, k), st = stage(p, d), i = diff(p.start, d), h = s.log[d]?.h || {};
-    const items = st === 'done' ? [] : all.filter(x => st === 'on' || x.k !== 'give').map(x => ({ k: x.k, n: x.short }));
+    const items = st === 'done' ? [] : habitsOf(p, d).filter(x => st === 'on' || x.k !== 'give').map(x => ({ k: x.k, n: x.short }));
     const done: Record<string, boolean> = {};
     items.forEach(x => { done[x.k] = !!h[x.k]; });
-    return { date: k ? dayDate(d) : now, props: { ...accent, day: d, title: everyday(p) ? 'Today’s goals' : st === 'prep' ? (i === -1 ? 'Fast starts tomorrow' : `Fast starts in ${-i} days`) : st === 'on' ? `Day ${i + 1} of ${p.days}` : `${p.days} days complete`, items, done, base: { ...done } } };
+    return { date: k ? dayDate(d) : now, props: { ...accent, day: d, title: everyday(p) ? 'Today' : st === 'prep' ? (i === -1 ? 'Fast starts tomorrow' : `Fast starts in ${-i} days`) : st === 'on' ? `Day ${i + 1} of ${p.days}` : `${p.days} days complete`, items, done, base: { ...done } } };
   });
 }
 // The day's passage in a faith fast, the first one while it is still ahead, and otherwise the next chapter to read
@@ -228,13 +252,13 @@ export const remKinds = (p: Plan) => [
 // iOS keeps 64 pending alerts for an app. The nearest 60 are planned, and opening the app plans more.
 export function notesFor(s: State, now = new Date()): Note[] {
   const p = s.plan; if (!p || !s.rem.on) return [];
-  const out: Note[] = [], today = iso(now), all = habitsOf(p).length;
+  const out: Note[] = [], today = iso(now);
   if (!everyday(p) && diff(today, p.start) > 0) out.push({ at: dayDate(add(p.start, -1), 19 * 60), title: 'Your fast starts tomorrow', body: isFood(p) ? 'Eat a good meal tonight and drink some water.' : 'Decide when you will pray or rest instead.' });
   for (let k = 0; k < (everyday(p) ? 60 : p.days); k++) {
     const d = add(everyday(p) ? today : p.start, k), l = s.log[d] || {}, meal = isFood(p) ? dish(s, d) : '';
-    if (diff(today, d) < 0) continue;
+    if (diff(today, d) < 0) continue; const all = habitsOf(p, d).length;
     for (const r of remKinds(p)) {
-      if (!s.rem[r.k]) continue;
+      if (!s.rem[r.k] || (r.k === 'pray' && !dueOn(p, 'pray', d))) continue;
       if ((r.k === 'pray' || r.k === 'caf') && l.h?.[r.k]) continue;
       if ((r.k === 'open' || r.k === 'close') && (l.stop || l.h?.ate || tooLight(p.body, s.weights))) continue;
       const ate = ateOn(s, d); if ((r.k === 'open' && ate.began) || (r.k === 'close' && ate.ended)) continue;
@@ -245,6 +269,6 @@ export function notesFor(s: State, now = new Date()): Note[] {
   }
   const next = out.filter(n => n.at.getTime() > now.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime());
   if (next.length <= 60) return next;
-  const cut = next.slice(0, 60); cut[59] = { ...cut[59], title: 'Open Steadfast', body: 'This keeps your reminders coming.' };
+  const cut = next.slice(0, 60); cut[59] = { ...cut[59], title: 'Open Take Up Daily', body: 'This keeps your reminders coming.' };
   return cut;
 }

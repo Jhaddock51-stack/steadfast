@@ -69,7 +69,7 @@ export const COURSES: Course[] = LINES.split('\n').map(l => { const [slot, n, a,
 export const course = (n: string) => COURSES.find(c => c.n === n);
 
 const MAIN = ['beef', 'poultry', 'pork', 'fish', 'shell', 'eggs', 'beans', 'tofu', 'lamb'], kinds = (c: Course) => c.items.map(([n]) => META[n]?.[2] || '');
-export const suits = (c: Course, w: Want) => { const k = kinds(c), f = facts(c); return !f.allergens.some(a => w.avoid.includes(a)) && k.every(x => !MAIN.includes(x) || w.likes.includes(x)) && (w.style === 'keto' ? f.net <= 11 : w.style === 'plant' ? !k.some(x => x && x !== 'beans' && x !== 'tofu') : w.style === 'med' ? !k.some(x => ['beef', 'pork', 'lamb'].includes(x)) && !c.items.some(([n]) => ['Butter', 'Heavy cream', 'Cream cheese', 'Mayonnaise'].includes(n)) : true); };
+export const suits = (c: Course, w: Want) => { const k = kinds(c), f = facts(c); return !c.items.some(([n]) => w.not?.includes(n)) && !f.allergens.some(a => w.avoid.includes(a)) && k.every(x => !MAIN.includes(x) || w.likes.includes(x)) && (w.style === 'keto' ? f.net <= 11 : w.style === 'plant' ? !k.some(x => x && x !== 'beans' && x !== 'tofu') : w.style === 'med' ? !k.some(x => ['beef', 'pork', 'lamb'].includes(x)) && !c.items.some(([n]) => ['Butter', 'Heavy cream', 'Cream cheese', 'Mayonnaise'].includes(n)) : true); };
 export const options = (slot: Slot, w: Want) => COURSES.filter(c => c.slot === slot && suits(c, w));
 // One meal a day gets all three. With two, each gets a side and a finish. With three, each gets a side and the last one a finish. Only where there is room.
 export const slotsOf = (meals: number, k: number): Slot[] => meals === 1 ? ['first', 'side', 'end'] : meals === 2 || k === meals - 1 ? ['side', 'end'] : ['side'];

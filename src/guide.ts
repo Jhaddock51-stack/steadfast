@@ -4,7 +4,7 @@
 export type GuideIn = {
   last7: string[]; today: string; day: number; days: number; stage: 'prep' | 'on' | 'done'; start: string; // day: 1 on the first day, 0 the day before
   everyday: boolean; walks: boolean; food: boolean; hold: boolean; keto: boolean; meals: number; widest: boolean; healthy: boolean; caf: string; cut: string; open: string; metric: boolean; // healthy: no condition was named in setup
-  habits: { k: string; short: string }[]; log: Record<string, { h?: Record<string, boolean>; stop?: boolean }>; waiting?: { n: string; days: number } | null; nextRead?: string };
+  habits: { k: string; short: string }[]; log: Record<string, { h?: Record<string, boolean>; stop?: boolean }>; waiting?: { n: string; days: number } | null; nextRead?: string; due?: (k: string, d: string) => boolean; daniel?: boolean }; // due: does it fall on that day
 export type Guide = { when: string; care: string; fast: string[]; discipline: { title: string; text: string } | null };
 
 export function guide(g: GuideIn): Guide {
@@ -13,7 +13,7 @@ export function guide(g: GuideIn): Guide {
   const water = 'Drink water all day, more if you train or work hard.', plate = 'Protein first, then vegetables, then fats.';
   let fast: string[] = [];
 
-  if (g.everyday) { const l = ['Do the goal you’re most likely to skip first.', 'Missed yesterday? Just pick it up today.', 'Attach a new habit to one you already have.', 'If a goal keeps slipping, make it smaller.', 'Do your goals in the same order each day, so there’s less to decide.', 'Set out what you need the night before.', 'Three or four goals you’ll really do beat eight you won’t.']; fast = [turn(l), turn(l, 3)]; }
+  if (g.everyday) { const l = ['Do the one you’re most likely to skip first.', 'Missed yesterday? Just pick it up today.', 'Attach a new habit to one you already have.', 'If one keeps slipping, make it smaller.', 'Do them in the same order each day, so there’s less to decide.', 'Set out what you need the night before.', 'Three or four you’ll really do beat eight you won’t.']; fast = [turn(l), turn(l, 3)]; }
   else if (g.hold) fast = ['Eat regular meals. Your fast is on hold.'];
   else if (!food) fast = g.stage === 'prep' ? ['Make what you’re setting aside harder to reach, like taking it off your Home Screen.', 'Tell one person what you’re doing, so they can ask how it’s going.', 'Decide what you’ll do with the time instead.']
     : left <= 2 ? ['Decide what you’ll let back in, and how much.', 'Pick one habit to keep when this ends.']
@@ -32,6 +32,8 @@ export function guide(g: GuideIn): Guide {
   else fast = [g.day <= 14 ? turn(['Finish your whole portion. Eating too little catches up with you around now.', 'Swap in a meal you haven’t had yet.', 'Cook double tonight, so tomorrow is easy.']) : turn(['Swap in a meal or a vegetable you haven’t had this week.', `After the first week, losing more than about ${g.metric ? '1 kg' : '2 pounds'} a week is a sign to eat more.`, 'Finish your whole portion. Your body still needs a full day of food.']),
     turn([g.keto ? carbs : plate, water, g.keto ? 'If you’re constipated, more water, greens and an easy walk often help.' : 'Add an extra vegetable tonight.', 'Short sleep makes hunger worse. Protect your bedtime.']), turn(['If everyone else is eating, join them with water or tea. You don’t have to explain.', 'Eat slowly. It takes a while to feel full.', 'If you feel faint or shaky, eat. That’s not failing.'])];
 
+  if (g.daniel && food && g.stage === 'on' && left > 0) fast = [turn(['Fill half your plate with vegetables, then beans or whole grains.', 'Read labels. Sugar, honey and white flour turn up in sauces and canned foods.', 'Cook a pot of beans and one of brown rice, and build meals from them.', 'Keep nuts and fruit where you can reach them.']), ...fast.slice(1).filter(x => !/protein first/i.test(x))];
+
   // The ticks. An empty day may be a forgotten tick, so nothing here scolds.
   const used = (d: string) => Object.values(g.log[d]?.h || {}).some(Boolean) || !!g.log[d]?.stop, first = Object.keys(g.log).filter(d => d < g.today && used(d)).sort()[0], seen = first ? g.last7.filter(d => d >= first) : [];
   const inPlan = seen.filter(d => d >= g.start), early = inPlan.filter(d => g.log[d]?.stop).length, noMeal = inPlan.filter(d => !g.log[d]?.h?.ate).length;
@@ -49,9 +51,17 @@ export function guide(g: GuideIn): Guide {
     journal: ['One sentence under Reflection is enough.', 'Write down what was hardest today, and what helped.', 'Write down one thing you’re thankful for.'],
     sleep: ['Pick a time to put the phone down, and set an alarm for it.', 'Get tomorrow’s things ready early, so bedtime isn’t rushed.'],
     caf: g.caf === 'taper' ? ['Follow today’s smaller amount. If it feels rough, hold steady for a few more days.'] : [`Have your last one early enough to finish by ${g.cut}.`, 'Switch to water once your caffeine is done.'],
+    verse: ['Say it out loud. It sticks faster than reading.', 'Go over it while you brush your teeth or drive.', 'Learn one phrase at a time, then join them up.'],
+    quiet: ['Set a timer for five minutes, so you don’t watch the clock.', 'Leave your phone in another room.', 'Start by breathing slowly. You don’t have to fill the silence.'],
+    thanks: ['Name one from today that you’d usually miss.', 'Say them out loud at dinner.', 'Thank one of the people on your list.'],
+    worship: ['Set out what you need the night before.', 'Go in asking who you could encourage.'],
+    group: ['Send a message now, so it’s on the calendar.', 'Ask one real question, and listen to the answer.'],
+    serve: ['Small counts. Ask one person what would help today.', 'Do one thing nobody will notice.'],
+    offer: ['Decide the amount before the moment comes.', 'Time and attention count too.'],
+    sabbath: ['Finish what you can the day before.', 'Pick one thing you won’t do today, and one you’ll enjoy.', 'Leave work messages for tomorrow.'],
     give: ['Decide now what you’ll do when the urge comes.', 'Put your phone in another room for an hour.'] };
   // Food fasts that are on hold, and fasts without food, never push exercise. Eating has its own line above.
-  const rows = g.habits.map((h, i) => { const ds = h.k === 'give' ? inPlan : seen, n = ds.filter(d => g.log[d]?.h?.[h.k]).length; return { ...h, i, n, of: ds.length, rate: ds.length >= 3 ? n / ds.length : 1, now: !!g.log[g.today]?.h?.[h.k] }; }).filter(h => h.k !== 'ate' && (g.walks || h.k !== 'walk'));
+  const rows = g.habits.map((h, i) => { const ds = (h.k === 'give' ? inPlan : seen).filter(d => !g.due || g.due(h.k, d)), n = ds.filter(d => g.log[d]?.h?.[h.k]).length; return { ...h, i, n, of: ds.length, rate: ds.length >= 3 ? n / ds.length : 1, now: !!g.log[g.today]?.h?.[h.k] }; }).filter(h => h.k !== 'ate' && (g.walks || h.k !== 'walk'));
   const open = rows.filter(r => !r.now), low = Math.min(...open.map(r => r.rate)), tied = open.filter(r => r.rate === low), r = tied.length ? tied[((g.day % tied.length) + tied.length) % tied.length] : null;
   let discipline: Guide['discipline'] = null;
   if (r) {

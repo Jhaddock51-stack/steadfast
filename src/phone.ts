@@ -34,4 +34,6 @@ export function planAlerts(s: State) {
 // The Home Screen widgets are on the `widgets` branch. They need their own Apple signing, so the first builds leave them out.
 export const widgetEntries = async (): Promise<{ props: Partial<ChecklistProps> }[]> => [];
 export const drawWidgets = (_: State) => {};
+export const hasLive = false;
+export const drawLive = (_: State) => {};
 export const onWidgetTap = (_: () => void) => () => {};

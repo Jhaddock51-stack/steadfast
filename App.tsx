@@ -6,7 +6,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import Svg, { Path } from 'react-native-svg';
 import { lookOf } from './src/colors';
 import { currentKg } from './src/body';
-import { allowed, askToNotify, drawWidgets, onWidgetTap, planAlerts, tap, widgetEntries } from './src/phone';
+import { allowed, askToNotify, drawLive, drawWidgets, onWidgetTap, planAlerts, tap, widgetEntries } from './src/phone';
 import { freshSides, add, blank, eats, harvest, iso, newPlan, stage, toFast, type Plan, type State } from './src/plan';
 import { PlanTab, Progress, Today } from './src/screens';
 import type { readBackup } from './src/journey';
@@ -27,7 +27,7 @@ function Main() {
     const entries = await widgetEntries();
     // From here to the draw nothing waits, so no tap on either side can fall in between.
     if (live.current.plan) { const merged = harvest(live.current, entries); if (merged !== live.current) { live.current = merged; setS(merged); } }
-    drawWidgets(live.current);
+    drawWidgets(live.current); drawLive(live.current);
     await AsyncStorage.setItem(KEY, JSON.stringify(live.current));
     void planAlerts(live.current);
   }).catch(e => { console.warn('Could not save', e); })), []);
@@ -60,7 +60,7 @@ function Main() {
     if (!want) return set(o => ({ ...o, rem: { ...o.rem, on: false } }));
     const ok = await askToNotify().catch(() => false);
     setAlerts(ok); set(o => ({ ...o, rem: { ...o.rem, on: true } }));
-    if (!ok) Alert.alert('Reminders are off', 'Turn on notifications for Steadfast in Settings.', [{ text: 'Not now', style: 'cancel' }, { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => {}); } }]);
+    if (!ok) Alert.alert('Reminders are off', 'Turn on notifications for Take Up Daily in Settings.', [{ text: 'Not now', style: 'cancel' }, { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => {}); } }]);
   };
   const saved = async (plan: Plan) => {
     const first = !p; setEdit(''); setTab('today');
@@ -71,8 +71,8 @@ function Main() {
   const restore = (data: NonNullable<ReturnType<typeof readBackup>>['data']) => { const b = blank(), d = data as Partial<State>; setTab('today'); set(() => ({ ...b, ...d, ...freshSides(d), v: 1, rem: { ...b.rem, ...d.rem }, look: lookOf(d.look) })); };
   if (!p || edit) {
     const base = p?.body ? { ...p, body: { ...p.body, kg: currentKg(s.weights, p.body.kg) } } : p;
-    const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1), aim: '' } : edit === 'fast' ? toFast(base, now) : edit === 'meals' ? { ...base, meals: 'yes' as const } : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;
-    return <LookContext.Provider value={s.look}><StatusBar style="auto" /><Setup from={from} meals={edit === 'meals'} canCancel={!!p} onCancel={() => setEdit('')} onSave={saved} /></LookContext.Provider>;
+    const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1), aim: '' } : edit === 'fast' ? toFast(base, now) : edit === 'meals' ? { ...base, meals: 'yes' as const } : edit === 'rest' ? { ...base, flags: ['under'], body: null, preset: '' as const } : base;
+    return <LookContext.Provider value={s.look}><StatusBar style="auto" /><Setup from={from} at={edit === 'meals' ? 'body' : edit === 'rest' ? 'type' : edit === 'fast' ? 'safe' : undefined} canCancel={!!p} onCancel={() => setEdit('')} onSave={saved} /></LookContext.Provider>;
   }
   const shown = tab === 'meals' && !eats(p) ? 'today' : tab;
   return (
