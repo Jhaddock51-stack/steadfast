@@ -4,10 +4,11 @@ import { currentKg, targets, tooLight, type Body, type Weights } from './body';
 import { nextUp, refOf, type Prayers, type Reading, type Reads } from './faith';
 import { LOOK, paint, type Look } from './colors';
 import type { Item } from './food';
-import { onPlate, roundOut, short, type Eater, type Plate, type Sides } from './sides';
+import { coursesOf, menuFor, type Course, type Menus } from './menu';
+import { onPlate, plateKcal, roundOut, short, type Eater, type Plate, type Sides } from './sides';
 import { eatSpan, passageFor } from './journey';
 import type { Made } from './made';
-import { nameOf, blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
+import { gramsOf, nameOf, blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
 export type Why = 'faith' | 'health' | 'both';
 export type Sched = 'omad' | 'two' | 'ten' | 'twelve';
 export type Style = 'keto' | 'med' | 'plant' | 'any';
@@ -20,9 +21,9 @@ export type Plan = {
 };
 export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number; e?: string; x?: string; f?: boolean }; // note, pj, bj and feel: see reflect.ts. e and x: first and last bite. f: the day's passage was read
 export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string };
-export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; sides: Sides; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders; look: Look };
+export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; sides: Sides; menu: Menus; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; rem: Reminders; look: Look };
 
-export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, sides: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' }, look: LOOK });
+export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, sides: {}, menu: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30' }, look: LOOK });
 
 /* ---- dates: a day is "2027-01-04" in the phone's own calendar ---- */
 export const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -102,14 +103,28 @@ export const eaters = (s: State, id: string) => s.serves[id] ?? family(s.plan!);
 export const target = (s: State) => { const p = s.plan, h = { flags: p?.flags || [], cleared: !!p?.cleared }; return p?.body && !tooLight(p.body, s.weights) ? targets(p.body, currentKg(s.weights, p.body.kg), h) : null; };
 const dish = (s: State, d: string) => { const m = mealsFor(s, d)[0]; return m ? nameOf(m) : ''; }; // what the first meal of a day is called
 export const plateOf = (s: State, r: Recipe) => { const p = s.plan!, base = recipe(r.n, s.recipes) || r; return plateSize(base, p.flags.includes('organ') ? 0 : target(s)?.protein || 0, windowOf(p).meals, p.style || 'any'); };
-export type Planned = { id: string; date: string; k: number; r: Recipe; eaters: number; mine: number; servings: number; sides: Item[] };
-export const weekOf = (s: State, from: string, days = 7): Planned[] => Array.from({ length: days }, (_, d) => add(from, d)).flatMap(date => mealsFor(s, date).map((r, k) => { const e = eaters(s, r.id), mine = plateOf(s, r); return { id: r.id, date, k, r, eaters: e, mine, servings: mine + e - 1, sides: onPlate(s.sides[r.id], eaterOf(s)) }; }));
+export type Planned = { id: string; date: string; k: number; r: Recipe; eaters: number; mine: number; servings: number; courses: Course[]; with: Item[]; plate: Plate; sides: Item[]; low: boolean }; // with: what is in the courses, for one person. plate: extras on top. low: the day is still short of food
+export const weekOf = (s: State, from: string, days = 7): Planned[] => Array.from({ length: days }, (_, d) => add(from, d)).flatMap(date => {
+  const p = s.plan!, t = target(s), organ = p.flags.includes('organ'), w = want(p), e = eaterOf(s), need = { want: w, meals: windowOf(p).meals, kcal: t?.kcal || 0, protein: organ ? 0 : t?.protein || 0, plain: organ };
+  const l = mealsFor(s, date).map((r, k) => { const n = eaters(s, r.id), menu = menuFor(r.id, r, plateOf(s, r), need), courses = coursesOf(r.id, menu, s.menu, w); return { id: r.id, date, k, r, eaters: n, mine: menu.mine, servings: menu.mine + n - 1, courses, with: courses.flatMap(x => gramsOf(x.items)) }; });
+  // A day that is still short gets a few extras by itself, unless the person has set their own
+  const day = (x: Plate[]) => l.reduce((a, m, i) => a + plateKcal(m.r, m.mine, onPlate(x[i], e), m.with), 0), enough = e.aim * need.meals * 0.9, thin = (m: (typeof l)[0], x?: Plate) => short(m.r, m.mine, x, e, m.with), plates = l.map(m => s.sides[m.id] || {});
+  l.forEach((m, i) => { if (e.aim && !s.sides[m.id] && day(plates) < enough && thin(m)) plates[i] = roundOut(m.r, m.mine, {}, e, carbsOf(s), [], m.with); });
+  const left = e.aim > 0 && day(plates) < enough;
+  return l.map((m, i) => ({ ...m, plate: plates[i], sides: onPlate(plates[i], e), low: left && thin(m, plates[i]) }));
+});
+export const plannedOf = (s: State, id: string) => weekOf(s, id.slice(0, 10), 1).find(m => m.id === id);
+// Everything on one's own plate
+export const plateItems = (m: Planned): Item[] => [...gramsOf(m.r.items, m.mine), ...m.with, ...m.sides];
+// For the week's check: only what this person eats. For the groceries: the side goes round the table, the first course and the finish are for the one with the plan.
+export const eaten = (l: Planned[]) => l.flatMap(m => [{ r: m.r as Recipe, servings: m.mine, sides: m.sides }, ...m.courses.map(x => ({ r: x as Recipe, servings: 1 }))]);
+export const toBuy = (l: Planned[]) => l.flatMap(m => [{ r: m.r as Recipe, servings: m.servings, sides: m.sides }, ...m.courses.map(x => ({ r: x as Recipe, servings: x.slot === 'side' ? m.eaters : 1 }))]);
+// Sides used to fill up a plate that was only the main dish. Now that the whole meal is planned, the old ones would come on top.
+export const freshSides = (old: { menu?: unknown }) => old.menu ? {} : { sides: {} };
 export const eaterOf = (s: State): Eater => { const p = s.plan!, t = target(s); return { style: p.style || 'any', avoid: p.avoid, aim: t ? t.kcal / windowOf(p).meals : 0 }; };
 const carbsOf = (s: State) => 30 / windowOf(s.plan!).meals; // net carbs a keto plate may hold
-// Fills up one plate, or every plate of a week that is short. A plate that is enough stays as it is.
-export const roundMeal = (s: State, m: Planned, lately: string[] = []): Plate => roundOut(m.r, m.mine, s.sides[m.id], eaterOf(s), carbsOf(s), lately);
-export const isShort = (s: State, m: Planned) => short(m.r, m.mine, s.sides[m.id], eaterOf(s));
-export function roundWeek(s: State, week: Planned[]): Sides { let last: string[] = [], out = { ...s.sides }; for (const m of week) { if (isShort(s, m)) out = { ...out, [m.id]: roundMeal(s, m, last) }; last = Object.keys(out[m.id] || {}); } return out; }
+// Fills up a plate that the person has changed
+export const roundMeal = (s: State, m: Planned): Plate => roundOut(m.r, m.mine, m.plate, eaterOf(s), carbsOf(s), [], m.with);
 export const stage = (p: Plan, today: string): 'prep' | 'on' | 'done' => { if (everyday(p)) return 'on'; const i = diff(p.start, today); return i < 0 ? 'prep' : i < p.days ? 'on' : 'done'; };
 export function rules(p: Plan): string[] {
   if (everyday(p)) return ['Three or four goals you’ll really do beat eight you won’t.', 'A missed day is only a missed day. Pick it up tomorrow.', 'Change your goals any time with Edit plan.'];

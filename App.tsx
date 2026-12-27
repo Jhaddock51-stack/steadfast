@@ -7,7 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import { lookOf } from './src/colors';
 import { currentKg } from './src/body';
 import { allowed, askToNotify, drawWidgets, onWidgetTap, planAlerts, tap, widgetEntries } from './src/phone';
-import { add, blank, eats, harvest, iso, newPlan, stage, toFast, type Plan, type State } from './src/plan';
+import { freshSides, add, blank, eats, harvest, iso, newPlan, stage, toFast, type Plan, type State } from './src/plan';
 import { PlanTab, Progress, Today } from './src/screens';
 import type { readBackup } from './src/journey';
 import { MealsTab } from './src/MealsUI';
@@ -37,7 +37,7 @@ function Main() {
     let on = true;
     (async () => {
       let start = blank();
-      try { const raw = await AsyncStorage.getItem(KEY), old = raw ? JSON.parse(raw) : null; if (old?.v === 1) start = { ...start, ...old, rem: { ...start.rem, ...old.rem }, look: lookOf(old.look) }; } catch (e) { console.warn('Could not load', e); }
+      try { const raw = await AsyncStorage.getItem(KEY), old = raw ? JSON.parse(raw) : null; if (old?.v === 1) start = { ...start, ...old, ...freshSides(old), rem: { ...start.rem, ...old.rem }, look: lookOf(old.look) }; } catch (e) { console.warn('Could not load', e); }
       if (!on) return;
       live.current = start; setS(start); setAlerts(await allowed().catch(() => false)); void settle();
     })();
@@ -68,7 +68,7 @@ function Main() {
     if (first) { const ok = await askToNotify().catch(() => false); setAlerts(ok); set(o => ({ ...o, rem: { ...o.rem, on: ok } })); }
   };
   // The file replaces everything on this phone. PlanTab asks first.
-  const restore = (data: NonNullable<ReturnType<typeof readBackup>>['data']) => { const b = blank(), d = data as Partial<State>; setTab('today'); set(() => ({ ...b, ...d, v: 1, rem: { ...b.rem, ...d.rem }, look: lookOf(d.look) })); };
+  const restore = (data: NonNullable<ReturnType<typeof readBackup>>['data']) => { const b = blank(), d = data as Partial<State>; setTab('today'); set(() => ({ ...b, ...d, ...freshSides(d), v: 1, rem: { ...b.rem, ...d.rem }, look: lookOf(d.look) })); };
   if (!p || edit) {
     const base = p?.body ? { ...p, body: { ...p.body, kg: currentKg(s.weights, p.body.kg) } } : p;
     const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1), aim: '' } : edit === 'fast' ? toFast(base, now) : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;

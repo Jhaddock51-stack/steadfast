@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const code = f => ts.transpileModule(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), { compilerOptions: { module: 'ESNext', target: 'ES2022' } }).outputText;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'steadfast-')), use = f => import(pathToFileURL(path.join(dir, f + '.mjs')).href);
-for (const f of ['body', 'colors', 'faith', 'food', 'journey', 'library', 'made', 'plan', 'recipes', 'reflect', 'rename', 'sides']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
+for (const f of ['body', 'colors', 'faith', 'food', 'journey', 'library', 'made', 'menu', 'plan', 'recipes', 'reflect', 'rename', 'sides']) fs.writeFileSync(path.join(dir, f + '.mjs'), code(f + '.ts').replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"));
 const P = { ...await use('body'), ...await use('plan') }, R = await use('recipes');
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok  ' + name); };
 const plan = (x = {}) => ({ ...P.newPlan(new Date(2026, 11, 22)), why: 'both', flags: ['none'], start: '2027-01-04', sched: 'omad', open: '17:30', style: 'keto', likes: ['beef', 'pork', 'poultry', 'fish', 'shell'], caf: 'keep', habits: ['pray', 'water', 'read', 'walk', 'journal'], ...x });
@@ -118,22 +118,48 @@ ok('the passage widget has the right day, and nothing about fasting for everyone
   for (const o of [{ why: 'health' }, { mode: 'habits' }]) assert.deepEqual(P.passageEntries(state(o), new Date(2027, 0, 7)).map(x => [x.props.label, x.props.ref, x.props.pray]), [['Next to read', 'John 1', '']]);
   assert.equal(P.passageEntries(P.blank(), new Date(2027, 0, 7)).length, 1); assert.equal(P.passageEntries(state(), new Date(2027, 1, 7))[0].props.label, 'Next to read');
 });
-ok('sides bring a plate up to enough, inside the plan', () => {
-  for (const [o, carbs] of [[{}, 30], [{ avoid: ['d', 'n', 'e'] }, 30], [{ style: 'any', sched: 'two', open: '12:00', likes: ['beef', 'poultry', 'fish', 'beans'] }, 0], [{ style: 'plant', likes: ['beans', 'tofu'], cook: 0 }, 0], [{ style: 'med', cook: 0, likes: ['poultry', 'fish', 'beans', 'eggs'] }, 0]]) {
-    let s = state({ style: 'keto', cook: 0, body: { unit: 'us', cm: 177.8, age: 31, sex: 'm', act: 'mid', goal: 'lose', kg: 90.7 }, ...o }); const from = s.plan.start, week = P.weekOf(s, from), t = P.target(s), day = w => RR.weekCheck(w.map(m => ({ r: m.r, servings: m.mine, sides: m.sides })), 7, t, s.plan.style, s.plan.avoid).rows.find(x => x.label === 'Calories'), n = x => +x.value.replace(/,/g, '');
-    const before = n(day(week)); s = { ...s, sides: P.roundWeek(s, week) }; const after = P.weekOf(s, from);
-    assert.ok(n(day(after)) > before, JSON.stringify(o)); assert.ok(n(day(after)) <= t.kcal * 1.15 || before > t.kcal);
-    for (const [k, m] of after.entries()) {
-      const all = F.amounts([...RR.gramsOf(m.r.items, m.mine), ...m.sides]), own = F.amounts(RR.gramsOf(m.r.items, m.mine)); if (carbs) assert.ok(F.netCarbs(all) <= Math.max(carbs, F.netCarbs(own)) + 0.01, m.r.n);
-      if (!P.isShort({ ...s, sides: {} }, week[k])) assert.equal(m.sides.length, 0); // enough already: nothing is added
-      for (const x of m.sides) { assert.ok(![...(F.META[x.name][1] || '')].some(a => s.plan.avoid.includes(a)), x.name); assert.ok(!/undefined|NaN/.test(SD.sideText(x))); }
+const MN = await use('menu');
+const JAKE = { style: 'keto', cook: 30, sched: 'omad', open: '17:30', body: { unit: 'us', cm: 177.8, age: 31, sex: 'm', act: 'mid', goal: 'lose', kg: 90.7 } };
+ok('every course uses known foods, and every way of eating has enough to choose from', () => {
+  for (const c of MN.COURSES) { assert.ok(c.items.every(([n, u]) => F.FOODS[n] && u > 0), c.n); assert.ok(c.a > 0 && c.total >= c.a && c.steps[0].length > 15, c.n); assert.ok(!RR.BUILT_IN.some(r => r.n === c.n), c.n); }
+  assert.equal(new Set(MN.COURSES.map(c => c.n)).size, MN.COURSES.length);
+  const all = ['beef', 'poultry', 'pork', 'fish', 'shell', 'eggs', 'beans', 'tofu', 'lamb'];
+  for (const style of ['keto', 'any', 'med', 'plant']) for (const avoid of [[], ['d'], ['n'], ['e'], ['d', 'n', 'e', 'g', 'f', 's', 'y', 't']]) for (const [k] of MN.SLOTS) { const l = MN.options(k, { style, avoid, cook: 30, likes: style === 'plant' ? ['beans', 'tofu'] : all }); assert.ok(l.length >= 2, [style, avoid, k].join()); for (const c of l) for (const [n] of c.items) assert.ok(![...(F.META[n][1] || '')].some(a => avoid.includes(a)), c.n + n); }
+  assert.ok(!MN.options('first', { style: 'keto', avoid: [], cook: 30, likes: ['beef'] }).some(c => c.items.some(([n]) => n === 'Eggs'))); // only what they eat
+});
+ok('one meal a day is a whole evening of food, by itself', () => {
+  for (const [o, carbs] of [[{}, 30], [{ avoid: ['d', 'n', 'e'] }, 30], [{ style: 'any', likes: ['beef', 'poultry', 'fish', 'beans'] }, 0], [{ style: 'any', sched: 'two', open: '12:00', likes: ['beef', 'poultry', 'fish', 'beans'] }, 0], [{ sched: 'two', open: '12:00' }, 30], [{ style: 'plant', likes: ['beans', 'tofu'], cook: 0 }, 0], [{ style: 'med', cook: 0, likes: ['poultry', 'fish', 'beans', 'eggs'] }, 0]]) {
+    const s = state({ ...JAKE, ...o }), from = s.plan.start, two = P.weekOf(s, from, 14), t = P.target(s), n = two.length / 14;
+    let kcal = 0, protein = 0;
+    for (let d = 0; d < 14; d++) {
+      const l = two.slice(d * n, d * n + n), a = F.amounts(l.flatMap(P.plateItems)); kcal += a[0].v / 14; protein += a[1].v / 14;
+      assert.ok(a[0].v >= t.kcal * (o.avoid ? 0.7 : 0.85) && a[0].v <= t.kcal * 1.2, `${JSON.stringify(o)} ${l[0].r.n} ${a[0].v}`);
+      if (carbs) assert.ok(F.netCarbs(a) <= Math.max(33, F.netCarbs(F.amounts(l.flatMap(m => RR.gramsOf(m.r.items)))) + 6), l[0].r.n + F.netCarbs(a));
+      if (n === 1) assert.deepEqual(l[0].courses.map(c => c.slot), ['first', 'side', 'end']);
     }
-    assert.deepEqual(P.roundWeek(s, after), s.sides); // a second tap changes nothing
-    const buy = w => RR.shopping(w.map(m => ({ r: m.r, servings: m.servings, sides: m.sides }))).buy.map(x => x.name), names = after.flatMap(m => m.sides.map(x => x.name)); for (const x of names) assert.ok(buy(after).includes(x));
+    assert.ok(kcal >= t.kcal * (o.avoid ? 0.8 : 0.88), JSON.stringify(o) + kcal); assert.ok(protein >= t.protein * 0.8, JSON.stringify(o) + protein);
+    for (let k = 3 * n; k < two.length; k++) for (const c of two[k].courses) assert.ok(!(n === 1 && two[k - 1].courses.concat(two[k - 2].courses).filter(x => x.n === c.n).length > 1), c.n); // not three evenings in a row
+    assert.deepEqual(P.weekOf(s, from, 14).map(m => m.courses.map(c => c.n)), two.map(m => m.courses.map(c => c.n)));
+    const buy = RR.shopping(P.toBuy(two)).buy.map(x => x.name); for (const m of two) for (const x of P.plateItems(m)) assert.ok(buy.includes(x.name), x.name);
   }
+});
+ok('a course can be changed, left out and brought back, and the rest stays', () => {
+  const s = state(JAKE), id = s.plan.start + '.0', get = (menu, o = {}) => P.plannedOf({ ...s, ...o, menu }, id), was = get({}), other = MN.options('side', P.want(s.plan)).find(c => !was.courses.some(x => x.n === c.n));
+  const now = get({ [id + '.side']: other.n }); assert.equal(now.courses[1].n, other.n); assert.equal(now.courses[0].n, was.courses[0].n); assert.equal(now.mine, was.mine);
+  assert.deepEqual(get({ [id + '.first']: MN.NONE }).courses.map(c => c.slot), ['side', 'end']); assert.deepEqual(get({ [id + '.first']: '' }).courses, was.courses);
+  for (const bad of ['Gone', 'Roasted potatoes', other.n]) assert.equal(get({ [id + '.first']: bad }).courses[0].n, was.courses[0].n); // unknown, not keto, or another kind of course
+  const bare = get({ [id + '.first']: MN.NONE, [id + '.side']: MN.NONE, [id + '.end']: MN.NONE }); assert.equal(bare.courses.length, 0); assert.ok(bare.sides.length); // extras step in
+  const cleared = P.plannedOf({ ...s, menu: { [id + '.first']: MN.NONE, [id + '.side']: MN.NONE, [id + '.end']: MN.NONE }, sides: { [id]: {} } }, id); assert.equal(cleared.sides.length, 0); assert.ok(cleared.low); // cleared by hand stays cleared
+  assert.ok(Object.keys(P.roundMeal(s, cleared)).length);
+  // the side is for the table, the rest for one
+  const four = P.weekOf({ ...s, serves: { [id]: 4 } }, s.plan.start, 1); assert.deepEqual(P.toBuy(four).map(x => x.servings), [four[0].mine + 3, 1, 4, 1]);
+  const m = { [id + '.side']: other.n, junk: 'x', [id + '.end']: 5 }; assert.deepEqual(J.readBackup(J.backupText({ ...s, menu: m }, '2027-01-05')).data.menu, { [id + '.side']: other.n });
+  assert.deepEqual(P.freshSides({ sides: { a: 1 } }), { sides: {} }); assert.deepEqual(P.freshSides({ menu: {} }), {});
+});
+ok('extras', () => {
   const e = { style: 'keto', avoid: [], aim: 2000 }; let x = SD.change(undefined, 'Almonds', 1); assert.deepEqual(x, { Almonds: 1 }); for (let k = 0; k < 9; k++) x = SD.change(x, 'Almonds', 1); assert.equal(x.Almonds, SD.MOST); assert.equal(SD.sideText(SD.onPlate({ Almonds: 1 }, e)[0]), '1 oz almonds'); assert.equal(SD.sideText(SD.onPlate({ Eggs: 1 }, e)[0]), '2 large eggs'); assert.deepEqual(SD.change({ Almonds: 1 }, 'Almonds', -1), {});
   assert.deepEqual(SD.onPlate({ Almonds: 1, Nope: 4, 'Brown rice': 1 }, { style: 'keto', avoid: ['n'] }), []); // left out since, unknown, or not in the plan
-  const light = state({ body: null }); assert.ok(!P.weekOf(light, light.plan.start).some(m => P.isShort(light, m))); // no target, no nudge
+  const light = state({ body: null }); assert.ok(P.weekOf(light, light.plan.start).every(m => !m.low && !m.sides.length && m.courses.length)); // no target, no nudge, still a whole meal
   const s = state({}, { sides: { '2027-01-05.0': { Almonds: 2 }, bad: { x: 1 }, '2027-01-06.0': { Almonds: 'x' } } }); assert.deepEqual(J.readBackup(J.backupText(s, '2027-01-05')).data.sides, { '2027-01-05.0': { Almonds: 2 } });
 });
 const CO = await use('colors');
