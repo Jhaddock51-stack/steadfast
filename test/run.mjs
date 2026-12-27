@@ -111,6 +111,13 @@ ok('a changed recipe is called what it is, and stays safe to cook', () => {
   const s = state({}, { recipes: mine, swap: { '2027-01-05.0': o.n } }); assert.equal(P.momentAt(s, new Date(2027, 0, 5, 9)).meal, 'Friday curry'); assert.equal(J.readBackup(J.backupText(s, '2027-01-05')).data.recipes[o.n].title, 'Friday curry');
 });
 const SD = await use('sides');
+ok('the passage widget has the right day, and nothing about fasting for everyone else', () => {
+  const s = state(), e = P.passageEntries(s, new Date(2027, 0, 1, 9)); assert.equal(e[0].props.label, 'First passage'); assert.equal(e[0].props.ref, 'Matthew 6:16-18');
+  const on = d => e.filter(x => x.date <= d).at(-1).props; assert.equal(on(new Date(2027, 0, 7, 12)).label, 'Day 4 of 21'); assert.equal(on(new Date(2027, 0, 7, 12)).ref, J.passageFor(4, 21).ref); assert.equal(on(new Date(2027, 0, 24, 23)).ref, 'Luke 17:11-19'); assert.equal(on(new Date(2027, 0, 25, 1)).label, 'Next to read');
+  for (let k = 1; k < e.length; k++) assert.ok(e[k].date > e[k - 1].date && e[k].date.getHours() === 0); assert.ok(e.every(x => x.props.ref && x.props.main));
+  for (const o of [{ why: 'health' }, { mode: 'habits' }]) assert.deepEqual(P.passageEntries(state(o), new Date(2027, 0, 7)).map(x => [x.props.label, x.props.ref, x.props.pray]), [['Next to read', 'John 1', '']]);
+  assert.equal(P.passageEntries(P.blank(), new Date(2027, 0, 7)).length, 1); assert.equal(P.passageEntries(state(), new Date(2027, 1, 7))[0].props.label, 'Next to read');
+});
 ok('sides bring a plate up to enough, inside the plan', () => {
   for (const [o, carbs] of [[{}, 30], [{ avoid: ['d', 'n', 'e'] }, 30], [{ style: 'any', sched: 'two', open: '12:00', likes: ['beef', 'poultry', 'fish', 'beans'] }, 0], [{ style: 'plant', likes: ['beans', 'tofu'], cook: 0 }, 0], [{ style: 'med', cook: 0, likes: ['poultry', 'fish', 'beans', 'eggs'] }, 0]]) {
     let s = state({ style: 'keto', cook: 0, body: { unit: 'us', cm: 177.8, age: 31, sex: 'm', act: 'mid', goal: 'lose', kg: 90.7 }, ...o }); const from = s.plan.start, week = P.weekOf(s, from), t = P.target(s), day = w => RR.weekCheck(w.map(m => ({ r: m.r, servings: m.mine, sides: m.sides })), 7, t, s.plan.style, s.plan.avoid).rows.find(x => x.label === 'Calories'), n = x => +x.value.replace(/,/g, '');
