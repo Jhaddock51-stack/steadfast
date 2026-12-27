@@ -320,9 +320,9 @@ ok('weight over time', () => {
 });
 const D = await use('disciplines'), V = await use('verses'), M2 = await use('menu'), J2 = await use('journey');
 ok('disciplines fall on their own days', () => {
-  const p = plan({ mode: 'habits', start: '2027-01-01', caf: 'none', habits: ['pray', 'worship', 'sabbath'], own: ['Call mom'], when: { worship: [0], sabbath: [0], [D.ownKey('Call mom')]: [1, 3] } }), s = { ...P.blank(), plan: p };
+  const p = plan({ mode: 'habits', start: '2027-01-01', caf: 'none', habits: ['pray', 'worship', 'sabbath', 'serve'], own: ['Call mom'], when: { worship: [0], [D.ownKey('Call mom')]: [1, 3] } }), s = { ...P.blank(), plan: p };
   const keys = d => P.habitsOf(p, d).map(h => h.k); // 2027-01-03 is a Sunday
-  assert.deepEqual(keys('2027-01-03'), ['pray', 'worship', 'sabbath']); assert.deepEqual(keys('2027-01-04'), ['pray', 'own0']); assert.deepEqual(keys('2027-01-05'), ['pray']); assert.equal(P.habitsOf(p).length, 4);
+  assert.deepEqual(keys('2027-01-03'), ['pray', 'worship']); assert.deepEqual(keys('2027-01-04'), ['pray', 'own0']); assert.deepEqual(keys('2027-01-05'), ['pray']); assert.equal(P.habitsOf(p).length, 3); // removed ones are passed over in a saved plan
   s.log = { '2027-01-05': { h: { pray: true } }, '2027-01-04': { h: { pray: true } } };
   assert.equal(P.level(s, '2027-01-05'), 3); assert.equal(P.level(s, '2027-01-04'), 2); assert.equal(P.momentAt(s, at('2027-01-05', 9)).big, '1 of 1');
   const e = P.checklistEntries(s, at('2027-01-05', 9)); assert.deepEqual(e[0].props.items.map(x => x.k), ['pray']); assert.ok(e.find(x => x.props.day === '2027-01-10').props.items.some(x => x.k === 'worship')); storable(e);
