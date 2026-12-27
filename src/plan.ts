@@ -17,6 +17,7 @@ export type Plan = {
   why: Why | ''; flags: string[]; cleared: boolean; asked: boolean; days: number; start: string; sched: Sched | ''; open: string; style: Style | '';
   people?: number; cook?: number; // who eats at home, oneself included, and the most active minutes for a meal (0 for any)
   likes: string[]; avoid: string[]; caf: 'keep' | 'taper' | 'none' | ''; cut: string; habits: string[]; own: string[]; give: string[]; body?: Body | null;
+  meals?: 'yes' | 'no'; // no: only the fast and the goals, with no food questions asked and no meals planned. Plans from before this existed have meals.
   aim?: string; // what this fast is for, in the person's own words
 };
 export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number; e?: string; x?: string; f?: boolean }; // note, pj, bj and feel: see reflect.ts. e and x: first and last bite. f: the day's passage was read
@@ -68,7 +69,7 @@ export const maxDays = (p: Plan) => kind(p) !== 'rest' && p.sched === 'omad' ? 3
 export const everyday = (p: Plan) => p.mode === 'habits';
 export const isFood = (p: Plan) => kind(p) !== 'rest' && !everyday(p); // a fast from food
 // Meals, portions and weight stay useful after a fast, for someone who chose a way of eating
-export const eats = (p: Plan) => kind(p) !== 'rest' && (!everyday(p) || (!!p.style && p.likes.length > 0));
+export const eats = (p: Plan) => p.meals !== 'no' && kind(p) !== 'rest' && (!everyday(p) || (!!p.style && p.likes.length > 0));
 // Ends the fast and keeps the goals. One meal a day belongs to a fast, so meal ideas go to two.
 export const toEveryday = (p: Plan, today: string): Plan => ({ ...p, mode: 'habits', start: today, sched: p.sched === 'omad' ? 'two' : p.sched });
 export const toFast = (p: Plan, now = new Date()): Plan => { const n = newPlan(now); return { ...p, mode: 'fast', start: n.start, days: n.days, aim: '' }; };
@@ -94,7 +95,8 @@ export const want = (p: Plan): Want => ({ style: p.style || 'any', likes: p.like
 export const matching = (p: Plan, saved?: Recipes) => pool(want(p), saved);
 // A day's meals: the app's picks, with the swaps on top. A swap holds the name of a recipe.
 export function mealsFor(s: State, date: string): Slot[] {
-  const p = s.plan!, n = windowOf(p).meals, w = want(p), l = picks(w, s.recipes, s.made, date < p.start ? date : p.start, date, n);
+  const p = s.plan!; if (p.meals === 'no') return [];
+  const n = windowOf(p).meals, w = want(p), l = picks(w, s.recipes, s.made, date < p.start ? date : p.start, date, n);
   return Array.from({ length: n }, (_, k) => { const id = date + '.' + k, x = s.swap[id], own = typeof x === 'string' ? recipe(x, s.recipes) : undefined, r = own && !blocked(own, w).length ? own : recipe(l[k] || '', s.recipes); return r ? [{ ...r, id }] : []; }).flat();
 }
 /* How many eat it, and how many servings that makes: one's own plate, sized to the protein target, and one serving for everyone else. */

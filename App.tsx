@@ -19,7 +19,7 @@ type Tab = 'today' | 'meals' | 'progress' | 'plan';
 const TABS: [Tab, string, string][] = [['today', 'Today', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2'], ['meals', 'Meals', 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4'], ['progress', 'Progress', 'M5 20v-7M12 20V5M19 20v-10'], ['plan', 'Plan', 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6']];
 
 function Main() {
-  const [s, setS] = useState<State | null>(null), c = useTheme(s?.look), inset = useSafeAreaInsets(), [tab, setTab] = useState<Tab>('today'), [edit, setEdit] = useState<'' | 'edit' | 'rest' | 'fast'>(''), [now, setNow] = useState(new Date()), [alerts, setAlerts] = useState(false);
+  const [s, setS] = useState<State | null>(null), c = useTheme(s?.look), inset = useSafeAreaInsets(), [tab, setTab] = useState<Tab>('today'), [edit, setEdit] = useState<'' | 'edit' | 'rest' | 'fast' | 'meals'>(''), [now, setNow] = useState(new Date()), [alerts, setAlerts] = useState(false);
   const live = useRef<State>(blank()), busy = useRef(Promise.resolve()), later = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Keeps, draws and plans one state. Runs one at a time, and always takes in the widget's ticks before it draws over them.
@@ -71,15 +71,15 @@ function Main() {
   const restore = (data: NonNullable<ReturnType<typeof readBackup>>['data']) => { const b = blank(), d = data as Partial<State>; setTab('today'); set(() => ({ ...b, ...d, ...freshSides(d), v: 1, rem: { ...b.rem, ...d.rem }, look: lookOf(d.look) })); };
   if (!p || edit) {
     const base = p?.body ? { ...p, body: { ...p.body, kg: currentKg(s.weights, p.body.kg) } } : p;
-    const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1), aim: '' } : edit === 'fast' ? toFast(base, now) : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;
-    return <LookContext.Provider value={s.look}><StatusBar style="auto" /><Setup from={from} canCancel={!!p} onCancel={() => setEdit('')} onSave={saved} /></LookContext.Provider>;
+    const from = !base || !p ? newPlan(now) : stage(p, iso(now)) === 'done' ? { ...base, start: add(iso(now), 1), aim: '' } : edit === 'fast' ? toFast(base, now) : edit === 'meals' ? { ...base, meals: 'yes' as const } : edit === 'rest' ? { ...base, flags: ['under'], body: null } : base;
+    return <LookContext.Provider value={s.look}><StatusBar style="auto" /><Setup from={from} meals={edit === 'meals'} canCancel={!!p} onCancel={() => setEdit('')} onSave={saved} /></LookContext.Provider>;
   }
   const shown = tab === 'meals' && !eats(p) ? 'today' : tab;
   return (
     <LookContext.Provider value={s.look}><View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={shown === 'today' ? 'light' : 'auto'} />
       <View style={{ flex: 1 }}>
-        {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} /> : shown === 'meals' ? <MealsTab s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
+        {shown === 'today' ? <Today s={s} set={set} now={now} next={() => setEdit('edit')} toRest={() => setEdit('rest')} plan={() => setEdit('fast')} addMeals={() => setEdit('meals')} /> : shown === 'meals' ? <MealsTab s={s} set={set} now={now} /> : shown === 'progress' ? <Progress s={s} set={set} now={now} onEdit={() => setEdit('edit')} />
           : <PlanTab s={s} set={set} now={now} alerts={alerts} onAlerts={v => { void turnOn(v); }} onEdit={() => setEdit('edit')} onFast={() => setEdit('fast')} onWipe={() => { setTab('today'); set(() => blank()); }} onRestore={restore} />}
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, paddingBottom: inset.bottom, backgroundColor: c.bg }}>
