@@ -1,7 +1,7 @@
 // All the rules of a plan: who may fast, when to eat, what to eat, what to tick. No UI and no phone APIs here, so it can be tested alone.
 
 import { currentKg, targets, tooLight, type Body, type Weights } from './body';
-import type { Prayers, Reading, Reads } from './faith';
+import { nextUp, refOf, type Prayers, type Reading, type Reads } from './faith';
 import { LOOK, paint, type Look } from './colors';
 import type { Item } from './food';
 import { onPlate, roundOut, short, type Eater, type Plate, type Sides } from './sides';
@@ -177,6 +177,16 @@ export function checklistEntries(s: State, now = new Date()): { date: Date; prop
     const done: Record<string, boolean> = {};
     items.forEach(x => { done[x.k] = !!h[x.k]; });
     return { date: k ? dayDate(d) : now, props: { ...accent, day: d, title: everyday(p) ? 'Today’s goals' : st === 'prep' ? (i === -1 ? 'Fast starts tomorrow' : `Fast starts in ${-i} days`) : st === 'on' ? `Day ${i + 1} of ${p.days}` : `${p.days} days complete`, items, done, base: { ...done } } };
+  });
+}
+// The day's passage in a faith fast, the first one while it is still ahead, and otherwise the next chapter to read
+export type PassageProps = { label: string; ref: string; say: string; pray: string; main?: string };
+export function passageEntries(s: State, now = new Date()): { date: Date; props: PassageProps }[] {
+  const p = s.plan, t = iso(now), main = paint(s.look, false).main, faith = !!p && !everyday(p) && p.why !== 'health', next = { label: 'Next to read', ref: refOf(nextUp(s.reads)), say: '', pray: '', main };
+  if (!p || !faith || stage(p, t) === 'done') return [{ date: now, props: next }];
+  return Array.from({ length: Math.min(80, diff(t, add(p.start, p.days)) + 1) }, (_, k) => {
+    const d = add(t, k), i = diff(p.start, d), date = k ? dayDate(d) : now; if (i >= p.days) return { date, props: next };
+    const x = passageFor(Math.max(1, i + 1), p.days); return { date, props: { label: i < 0 ? 'First passage' : `Day ${i + 1} of ${p.days}`, ref: x.ref, say: x.say, pray: x.pray, main } };
   });
 }
 // Takes ticks that were made on the widget into the log. `base` is what the app last wrote, so only the person's own taps count.

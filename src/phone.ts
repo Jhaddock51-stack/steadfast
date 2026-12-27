@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import { addUserInteractionListener } from 'expo-widgets';
-import { checklistEntries, countdownEntries, notesFor, type ChecklistProps, type State } from './plan';
-import { Checklist, Countdown } from './widgets';
+import { checklistEntries, countdownEntries, notesFor, passageEntries, type ChecklistProps, type State } from './plan';
+import { Checklist, Countdown, Passage } from './widgets';
 
 // Everything that touches the iPhone itself: alerts, widgets, the tap feel.
 
@@ -38,6 +38,6 @@ export async function widgetEntries(): Promise<{ props: Partial<ChecklistProps> 
   try { return await Checklist.getTimeline(); } catch (e) { console.warn('Could not read the widget', e); return []; }
 }
 export function drawWidgets(s: State) {
-  try { Countdown.updateTimeline(countdownEntries(s)); Checklist.updateTimeline(checklistEntries(s)); } catch (e) { console.warn('Could not draw the widgets', e); }
+  try { Countdown.updateTimeline(countdownEntries(s)); Checklist.updateTimeline(checklistEntries(s)); Passage.updateTimeline(passageEntries(s)); } catch (e) { console.warn('Could not draw the widgets', e); }
 }
 export const onWidgetTap = (f: () => void) => { const sub = addUserInteractionListener(e => { if (e.source === 'Checklist') f(); }); return () => sub.remove(); };

@@ -73,11 +73,28 @@
             {
               "name": "Checklist",
               "displayName": "Checklist",
-              "description": "Tick off today without opening the app",
+              "description": "Your goals for today. Tick them off from the Home Screen",
               "ios": {
                 "supportedFamilies": [
                   "systemMedium",
-                  "systemLarge"
+                  "systemLarge",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              },
+              "android": null
+            },
+            {
+              "name": "Passage",
+              "displayName": "Passage and prayer",
+              "description": "The day's passage and what to pray for",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryInline"
                 ]
               },
               "android": null
