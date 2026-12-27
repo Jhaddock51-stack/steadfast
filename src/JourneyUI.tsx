@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { hasBible } from './scripture';
 import { showKg } from './body';
 import { timesText } from './faith';
 import { clearAte, lookBack, lookRows, passageFor, passageLink, setAte } from './journey';
@@ -62,7 +63,7 @@ export function Help({ s, close }: { s: State; close: () => void }) {
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 + i.bottom }}>
       {isFood(p) ? <><H2>When to stop</H2><Dots items={["Eat if you feel faint, shaky or unwell. Don't drive or run machinery until it passes.", 'Get medical care for fainting, confusion, chest pain, a racing heartbeat or repeated vomiting.', "Check with a clinician if you start a new medicine, become pregnant or lose weight you didn't mean to."]} /></> : null}
       <H2>The basics</H2><Dots items={rules(p)} />
-      <H2>Your privacy</H2><T>Everything stays on this iPhone and in your own iCloud backup, if you use one. There is no account, and Take Up Daily sends nothing anywhere. Opening a passage in the Bible app tells that app which passage to show. A backup file goes only where you send it.</T>
+      <H2>Your privacy</H2><T>Everything stays on this iPhone and in your own iCloud backup, if you use one. There is no account, and your plan, prayers and journal are never sent anywhere. {hasBible ? 'The words of a verse come from YouVersion, so the app tells YouVersion which verse and version to send. ' : ''}Opening a passage in the Bible app tells that app which passage to show. A backup file goes only where you send it.</T>
       {isFood(p) ? <><H2>Sources</H2>{SOURCES.map(([n, u]) => <Pressable key={u} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => { Linking.openURL(u).catch(() => {}); }}><T color={c.on}>{n}</T></Pressable>)}</> : null}
       <T v="s" dim style={{ marginTop: 14 }}>General guidance, not medical advice.</T></ScrollView></View></Modal>;
 }

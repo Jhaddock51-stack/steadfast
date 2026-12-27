@@ -6,6 +6,7 @@
   },
   "build": {
     "production": {
+      "environment": "production",
       "autoIncrement": true,
       "distribution": "store"
     }

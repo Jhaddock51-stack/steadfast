@@ -352,14 +352,16 @@ ok('ready-made fasts: Lent, Daniel, and fasts that are not about food', () => {
   assert.match(P.inviteText(dan, '2026-12-30'), /a Daniel Fast from January 4 to January 24/); assert.ok(!P.inviteText({ ...dan, aim: 'my secret' }, '2027-01-05').includes('secret'));
 });
 ok('Scripture memory', () => {
-  assert.equal(V.VERSES.length, 25); for (const x of V.VERSES) assert.ok(x.ref && x.kjv.length > 40 && x.web.length > 40 && !/[\[\]#|_]/.test(x.kjv + x.web), x.ref);
-  assert.match(V.VERSES[0].kjv, /take up his cross daily/);
+  assert.equal(V.VERSES.length, 25); for (const x of V.VERSES) { assert.ok(x.about && x.about.length < 40, x.ref); assert.equal(V.readRef(x.ref)?.ref, x.ref); } assert.equal(V.VERSES[0].ref, 'Luke 9:23');
+  for (const [a, ref, id] of [['rom 5:8', 'Romans 5:8', 'ROM.5.8'], ['1 cor. 10:13', '1 Corinthians 10:13', '1CO.10.13'], ['psalms 23:1–3', 'Psalm 23:1-3', 'PSA.23.1-3'], ['Phil 4:6-7', 'Philippians 4:6-7', 'PHP.4.6-7'], ['song of songs 2:4', 'Song of Songs 2:4', 'SNG.2.4'], ['1John 1:9', '1 John 1:9', '1JN.1.9'], ['jhn 3.16', 'John 3:16', 'JHN.3.16']]) assert.deepEqual(V.readRef(a), { ref, id }, a);
+  for (const a of ['', 'Romans', 'Romans 5', 'Romans 17:1', 'Nope 1:1', 'Romans 5:8-3', 'John 14:31-15:2', '5:8']) assert.equal(V.readRef(a), null, a);
+  assert.equal(V.verseLink('1 John 1:9', '111', 'NIV'), 'https://www.bible.com/bible/111/1JN.1.9.NIV');
   let v = {}, d = '2027-01-04'; assert.equal(V.verseFor(v, d), 'Luke 9:23');
   v = V.saidIt(v, 'Luke 9:23', d, 1); assert.equal(V.verseFor(v, d), 'Luke 9:23'); assert.equal(V.progressText(v['Luke 9:23']), 'Said from memory on 1 of 3 days'); assert.deepEqual(V.saidIt(v, 'Luke 9:23', d, 2)['Luke 9:23'].ok, []);
   v = V.saidIt(v, 'Luke 9:23', '2027-01-05', 2); v = V.saidIt(v, 'Luke 9:23', '2027-01-07', 3); assert.equal(V.known(v).length, 1); assert.equal(V.verseFor(v, '2027-01-08'), 'Psalm 119:11'); assert.equal(V.verseFor(v, '2027-01-11'), 'Luke 9:23'); assert.equal(V.againText(v['Luke 9:23'], '2027-01-10'), 'Say it again tomorrow');
-  v = V.learn(v, 'Romans 5:8', '2027-01-08', 'My own words', 4); assert.equal(V.verseFor(v, '2027-01-08'), 'Romans 5:8'); assert.equal(V.textOf(v, 'Romans 5:8', 'kjv'), 'My own words'); v = V.dropVerse(v, 'Romans 5:8', 5); assert.equal(V.verseFor(v, '2027-01-08'), 'Psalm 119:11');
+  v = V.learn(v, 'Romans 5:8', '2027-01-08', 'My own words', 4); assert.equal(V.verseFor(v, '2027-01-08'), 'Romans 5:8'); assert.equal(v['Romans 5:8'].x, 'My own words'); v = V.dropVerse(v, 'Romans 5:8', 5); assert.equal(V.verseFor(v, '2027-01-08'), 'Psalm 119:11');
   const t = 'Be still, and know that I am God.'; assert.equal(V.mask(t, 0), t); assert.equal(V.mask(t, 1), 'Be _____, and know ____ I am ___.'); assert.equal(V.mask(t, 3), 'B_ s____, a__ k___ t___ I a_ G__.'); assert.ok(!/[a-z]/i.test(V.mask(t, 4))); assert.equal(V.STEPS.length, 5);
-  const s = { ...state({ when: { worship: [0], bad: 'x' }, preset: 'daniel' }), verses: v, words: 'web' }, b = J2.readBackup(J2.backupText(s, d)); assert.deepEqual(b.data.verses, v); assert.equal(b.data.words, 'web'); assert.deepEqual(b.data.plan.when, { worship: [0] }); assert.equal(b.data.plan.preset, 'daniel');
+  const s = { ...state({ when: { worship: [0], bad: 'x' }, preset: 'daniel' }), verses: v }, b = J2.readBackup(J2.backupText(s, d)); assert.deepEqual(b.data.verses, v); assert.deepEqual(b.data.plan.when, { worship: [0] }); assert.equal(b.data.plan.preset, 'daniel');
   assert.equal(J2.lookBack({ log: {}, habits: [], made: {}, prayers: {}, reads: {}, verses: v, weights: {}, from: '2027-01-04', to: '2027-01-10' }).verses, 1);
 });
 ok('the live countdown', () => {
