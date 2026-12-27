@@ -16,7 +16,7 @@ For each later version, open the same `.cmd` file again.
 ## For whoever changes the code
 - `src/plan.ts`: every rule (who may fast, times, meals, reminders, widget timelines). No UI. `npm test` checks it.
 - `src/body.ts`: height, weight, targets, portions and the weight trend. The web version embeds this same file.
-- `src/disciplines.ts`: the disciplines, their days of the week, and the ready-made fasts. `src/verses.ts`: Scripture memory (King James Version and World English Bible, both public domain).
+- `src/disciplines.ts`: the disciplines, their days of the week, and the ready-made fasts. `src/verses.ts`: Scripture memory. `src/scripture.ts`: the words of a verse, from YouVersion. It needs an app key from platform.youversion.com, saved in the Expo project as `EXPO_PUBLIC_YVP_APP_KEY` (production). Never put the key in this repository. Without it, verses open in the Bible app.
 - `src/widgets.tsx`: the four widgets and the Lock Screen countdown. A widget function can use only what is inside it or in its props.
 - `src/phone.ts`: alerts and widgets. `src/phone.web.ts` is a stand-in for the browser preview (`npx expo start --web`).
 - Ticks made on the Checklist widget are saved in the widget's timeline. `harvest()` moves them into the app's log. Always read them before drawing the widget again.

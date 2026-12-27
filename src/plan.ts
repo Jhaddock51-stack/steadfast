@@ -9,7 +9,7 @@ import { coursesOf, menuFor, type Course, type Menus } from './menu';
 import { onPlate, plateKcal, roundOut, short, type Eater, type Plate, type Sides } from './sides';
 import { eatSpan, passageFor } from './journey';
 import type { Made } from './made';
-import type { Verses, Words } from './verses';
+import type { Verses } from './verses';
 import { gramsOf, nameOf, blocked, picks, plateSize, pool, recipe, type Recipe, type Recipes, type Want } from './recipes';
 export type Why = 'faith' | 'health' | 'both';
 export type Sched = 'omad' | 'two' | 'ten' | 'twelve';
@@ -26,9 +26,9 @@ export type Plan = {
 };
 export type DayLog = { h?: Record<string, boolean>; stop?: boolean; note?: string; pj?: string; bj?: string; feel?: number; e?: string; x?: string; f?: boolean; u?: Pang[] }; // u: the times someone prayed when hungry or tempted. note, pj, bj and feel: see reflect.ts. e and x: first and last bite. f: the day's passage was read
 export type Reminders = { on: boolean; pray: boolean; prayT: string; caf: boolean; open: boolean; close: boolean; check: boolean; checkT: string; lunch?: boolean; lunchT?: string; live?: boolean }; // live: the countdown on the Lock Screen, on unless turned off
-export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; sides: Sides; menu: Menus; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; verses: Verses; words: Words; rem: Reminders; look: Look };
+export type State = { v: 1; plan: Plan | null; log: Record<string, DayLog>; swap: Record<string, string | number>; serves: Record<string, number>; sides: Sides; menu: Menus; recipes: Recipes; shop: Record<string, boolean>; added: string[]; weights: Weights; made: Made; prayers: Prayers; reads: Reads; reading: Reading | null; bible: string; verses: Verses; rem: Reminders; look: Look };
 
-export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, sides: {}, menu: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', verses: {}, words: 'kjv', rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30', lunch: true, lunchT: '12:15' }, look: LOOK });
+export const blank = (): State => ({ v: 1, plan: null, log: {}, swap: {}, serves: {}, sides: {}, menu: {}, recipes: {}, shop: {}, added: [], weights: {}, made: {}, prayers: {}, reads: {}, reading: null, bible: '111', verses: {}, rem: { on: false, pray: true, prayT: '07:00', caf: true, open: true, close: true, check: true, checkT: '20:30', lunch: true, lunchT: '12:15' }, look: LOOK });
 
 /* ---- dates: a day is "2027-01-04" in the phone's own calendar ---- */
 export const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
