@@ -16,7 +16,7 @@
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "RCTAsyncStorageExcludeFromBackup": false
+        "RCTAsyncStorageExcludeFromBackup": true
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
