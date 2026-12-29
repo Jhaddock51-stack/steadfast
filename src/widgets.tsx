@@ -1,9 +1,10 @@
 import { AccessoryWidgetBackground, Button, Gauge, HStack, Image, ProgressView, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
-import { accessibilityLabel, activityBackgroundTint, buttonStyle, containerBackground, font, foregroundStyle, frame, gaugeStyle, labelsHidden, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding, scaleEffect, strikethrough, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
+import { accessibilityLabel, activityBackgroundTint, buttonStyle, containerBackground, font, foregroundStyle, frame, gaugeStyle, labelsHidden, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, offset, padding, scaleEffect, strikethrough, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, createWidget, type LiveActivityEnvironment, type WidgetEnvironment } from 'expo-widgets';
 import type { ChecklistProps, CountdownProps, LiveProps, PassageProps, UrgeProps } from './plan';
 
 // A widget runs apart from the app: everything it needs stands inside its function or comes in as props.
+// Inside a widget, Expo drops a Gauge's own labels without a word, so what belongs in a ring is laid over it in a ZStack.
 
 const CountdownView = (p: CountdownProps, env: WidgetEnvironment) => {
   'widget';
@@ -16,8 +17,15 @@ const CountdownView = (p: CountdownProps, env: WidgetEnvironment) => {
   const inRing = p.phase === 'prep' || p.phase === 'none' ? '' : String(p.day);
 
   if (f === 'accessoryInline') return <Text modifiers={[containerBackground('#00000000', 'widget')]}>{p.phase === 'fast' || p.phase === 'eat' ? `Day ${p.day}: ${p.phase === 'eat' ? 'eat u' + p.line.slice(1) : 'eat at ' + p.line.split(' to ')[0]}` : p.label + ' ' + p.big}</Text>;
+  // The countdown is an open dial with a marker that travels to the end. The checklist is a closed ring that fills up, so the two never look alike.
   if (f === 'accessoryCircular') return (
-    <Gauge value={p.part} currentValueLabel={<Text>{inRing || p.big.split(' ')[0]}</Text>} modifiers={[gaugeStyle('circularCapacity'), containerBackground('#00000000', 'widget'), widgetURL('steadfast://today')]} />
+    <ZStack modifiers={[containerBackground('#00000000', 'widget'), widgetURL('steadfast://today'), accessibilityLabel(live ? `${p.label}. ${p.line}` : `${p.label} ${p.big}`)]}>
+      <Gauge value={p.part} modifiers={[gaugeStyle('circular')]} />
+      {live && !p.short
+        ? <Text timerInterval={{ lower: new Date(p.from), upper: new Date(p.end) }} countsDown modifiers={[font({ size: 14, weight: 'bold' }), monospacedDigit(), lineLimit(1), minimumScaleFactor(0.6), multilineTextAlignment('center'), frame({ width: 44 })]} />
+        : <Text modifiers={[font({ size: (p.short || '').length > 3 ? 15 : 20, weight: 'bold' }), lineLimit(1), minimumScaleFactor(0.6), frame({ width: 44 })]}>{p.short || ' '}</Text>}
+      <Image systemName={(p.icon || 'calendar') as 'calendar'} size={12} modifiers={[offset({ y: 23 })]} />
+    </ZStack>
   );
   if (f === 'accessoryRectangular') return (
     <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget'), widgetURL('steadfast://today')]}>
@@ -27,8 +35,13 @@ const CountdownView = (p: CountdownProps, env: WidgetEnvironment) => {
     </VStack>
   );
   const ring = (scale: number, size: number) => (
-    <Gauge value={p.part} currentValueLabel={<Text modifiers={[font({ size: 20, weight: 'heavy' }), foregroundStyle(white)]}>{inRing || ' '}</Text>}
-      modifiers={[gaugeStyle('circularCapacity'), tint(white), scaleEffect(scale), frame({ width: size, height: size }), accessibilityLabel(`Day ${p.day} of ${p.total}`)]} />
+    <ZStack modifiers={[frame({ width: size, height: size }), accessibilityLabel(inRing ? `Day ${p.day} of ${p.total}` : p.label)]}>
+      <Gauge value={p.part} modifiers={[gaugeStyle('circularCapacity'), tint(white), scaleEffect(scale)]} />
+      {inRing ? <VStack spacing={0}>
+        {p.total ? <Text modifiers={[font({ size: size / 6, weight: 'semibold' }), foregroundStyle(soft)]}>Day</Text> : null}
+        <Text modifiers={[font({ size: size / 3, weight: 'heavy' }), foregroundStyle(white), lineLimit(1), minimumScaleFactor(0.6)]}>{inRing}</Text>
+      </VStack> : null}
+    </ZStack>
   );
   if (f === 'systemSmall') return (
     <VStack alignment="leading" spacing={2} modifiers={[containerBackground(ground, 'widget'), widgetURL('steadfast://today')]}>
@@ -60,7 +73,15 @@ const ChecklistView = (p: ChecklistProps, env: WidgetEnvironment) => {
   // Lock Screen: the count, and what is left. Ticking stays on the Home Screen.
   const f = env.widgetFamily, all = p.items.length, done = all - left, count = all ? `${done} of ${all}` : '';
   if (f === 'accessoryInline') return <Text modifiers={[containerBackground('#00000000', 'widget')]}>{all ? `${count} done` : p.title}</Text>;
-  if (f === 'accessoryCircular') return <Gauge value={all ? done / all : 0} currentValueLabel={<Text>{all ? `${done}/${all}` : ' '}</Text>} modifiers={[gaugeStyle('circularCapacity'), containerBackground('#00000000', 'widget'), widgetURL('steadfast://today'), accessibilityLabel(all ? `${count} done` : p.title)]} />;
+  if (f === 'accessoryCircular') return (
+    <ZStack modifiers={[containerBackground('#00000000', 'widget'), widgetURL('steadfast://today'), accessibilityLabel(all ? `${count} done` : p.title)]}>
+      <Gauge value={all ? done / all : 0} modifiers={[gaugeStyle('circularCapacity')]} />
+      {all && !left ? <Image systemName="checkmark" size={24} /> : <VStack spacing={1}>
+        <Image systemName="checkmark" size={11} />
+        {all ? <Text modifiers={[font({ size: 17, weight: 'bold' }), lineLimit(1), minimumScaleFactor(0.6)]}>{`${done}/${all}`}</Text> : null}
+      </VStack>}
+    </ZStack>
+  );
   if (f === 'accessoryRectangular') return (
     <VStack alignment="leading" spacing={1} modifiers={[containerBackground('#00000000', 'widget'), widgetURL('steadfast://today')]}>
       <Text modifiers={[font({ size: 14, weight: 'semibold' }), lineLimit(1), minimumScaleFactor(0.7)]}>{all ? 'Today' : 'Take Up Daily'}</Text>
