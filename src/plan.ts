@@ -200,7 +200,7 @@ const HOURLY = 2;
 // What stands inside the Lock Screen ring. An empty `short` means that the last hour is running, and the widget shows the clock itself.
 export function inRing(s: State, at: Date, now = at): { short: string; icon: string } {
   const m = momentAt(s, at), left = m.end - at.getTime(), few = m.big.replace(/ of /, '/').replace(/ days?$/, 'd');
-  if (m.phase === 'fast' || m.phase === 'eat') return { icon: m.phase === 'eat' ? 'hourglass' : 'fork.knife', short: left <= 36e5 ? '' : diff(iso(now), iso(at)) < HOURLY ? Math.ceil(left / 36e5 - 0.5) + 'h' : clock(new Date(m.end).getHours() * 60 + new Date(m.end).getMinutes()).replace(/\s?[AP]M$/i, '') };
+  if (m.phase === 'fast' || m.phase === 'eat') return { icon: m.phase === 'eat' ? 'hourglass' : 'fork.knife', short: left <= 36e5 ? '' : diff(iso(now), iso(new Date(m.end))) < HOURLY ? Math.ceil(left / 36e5 - 0.5) + 'h' : clock(new Date(m.end).getHours() * 60 + new Date(m.end).getMinutes()).replace(/\s?[AP]M$/i, '') };
   if (m.phase === 'prep') return { icon: 'calendar', short: few };
   if (m.phase === 'rest') return s.plan && everyday(s.plan) ? { icon: 'checkmark', short: /\d/.test(few) ? few : 'Off' } : { icon: 'calendar', short: few };
   return m.phase === 'paused' ? { icon: 'pause.fill', short: 'Off' } : m.phase === 'done' ? { icon: 'checkmark', short: 'Done' } : { icon: 'calendar', short: 'Set up' };
