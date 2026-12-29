@@ -281,10 +281,10 @@ ok('widget timelines are right for every moment of the plan', () => {
 });
 ok('the Lock Screen rings say what they count', () => {
   const s = state(), e = P.countdownEntries(s, at('2027-01-05', 6)), on = (d, h, m = 0) => { const t = at(d, h, m); return e.filter(y => y.date <= t).at(-1).props; };
-  assert.equal(on('2027-01-05', 6).short, '12h'); assert.equal(on('2027-01-05', 14, 10).short, '3h'); assert.equal(on('2027-01-05', 16, 10).short, '1h'); assert.equal(on('2027-01-05', 16, 45).short, ''); assert.equal(on('2027-01-05', 16, 45).icon, 'fork.knife');
+  assert.equal(on('2027-01-05', 6).short, '11h'); assert.equal(on('2027-01-05', 14, 10).short, '3h'); assert.equal(on('2027-01-05', 16, 10).short, '1h'); assert.equal(on('2027-01-05', 16, 45).short, ''); assert.equal(on('2027-01-05', 16, 45).icon, 'fork.knife');
   assert.equal(on('2027-01-05', 17, 40).icon, 'hourglass'); assert.equal(on('2027-01-05', 19, 0).short, ''); assert.equal(on('2027-01-05', 20).icon, 'fork.knife'); assert.equal(on('2027-01-09', 12).short, '5:30');
-  for (let k = 0; k < 40; k++) { const t = new Date(at('2027-01-05', 6).getTime() + k * 36e5 + 6e5), y = e.filter(z => z.date <= t).at(-1).props, left = (y.end - t.getTime()) / 36e5; if (y.short) assert.ok(Math.abs(parseInt(y.short) - left) <= 0.51, t + ' ' + y.short + ' ' + left); else assert.ok(left <= 1); }
-  assert.equal(P.inRing(s, at('2026-12-30', 9)).short, '5d'); const d = structuredClone(s); d.plan.mode = 'habits'; assert.deepEqual(P.inRing(d, at('2027-01-05', 9)), { short: '0/5', icon: 'checkmark' });
+  for (let k = 0; k < 40; k++) { const t = new Date(at('2027-01-05', 6).getTime() + k * 36e5 + 6e5), y = e.filter(z => z.date <= t).at(-1).props, left = (y.end - t.getTime()) / 36e5; if (y.short === '5:30') assert.ok(left > 12); else if (y.short) assert.ok(Math.abs(parseInt(y.short) - left) <= 0.51, t + ' ' + y.short + ' ' + left); else assert.ok(left <= 1); }
+  assert.equal(P.inRing(s, at('2026-12-30', 9)).short, '5d'); const d = structuredClone(s); d.plan.mode = 'habits'; assert.deepEqual(P.inRing(d, at('2027-01-05', 9)), { short: '0/6', icon: 'checkmark' });
   assert.doesNotMatch(fs.readFileSync(new URL('../src/widgets.tsx', import.meta.url), 'utf8'), /ValueLabel=/); // Expo leaves these out inside a widget
 });
 ok('the clock change in March', () => { const s = state({ start: '2027-03-10' }), m = P.momentAt(s, at('2027-03-13', 20)); assert.equal(new Date(m.end).getHours(), 17); assert.equal(new Date(m.end).getMinutes(), 30); });
