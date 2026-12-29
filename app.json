@@ -39,6 +39,7 @@
       }
     },
     "plugins": [
+      "./name.js",
       [
         "expo-build-properties",
         {

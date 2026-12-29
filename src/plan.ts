@@ -277,17 +277,19 @@ export function notesFor(s: State, now = new Date()): Note[] {
   const p = s.plan; if (!p || !s.rem.on) return [];
   const out: Note[] = [], today = iso(now);
   if (!everyday(p) && diff(today, p.start) > 0) out.push({ at: dayDate(add(p.start, -1), 19 * 60), title: 'Your fast starts tomorrow', body: isFood(p) ? 'Eat a good meal tonight and drink some water.' : 'Decide when you will pray or rest instead.' });
-  for (let k = 0; k < (everyday(p) ? 60 : p.days); k++) {
+  // Before day 1 the disciplines are already on the list, so their reminders run too. Those about food wait for the fast.
+  for (let k = everyday(p) ? 0 : Math.min(0, diff(p.start, today)); k < (everyday(p) ? 60 : p.days); k++) {
     const d = add(everyday(p) ? today : p.start, k), l = s.log[d] || {}, meal = isFood(p) ? dish(s, d) : '';
-    if (diff(today, d) < 0) continue; const all = habitsOf(p, d).length;
+    if (diff(today, d) < 0) continue; const early = !everyday(p) && k < 0, list = habitsOf(p, d).filter(h => !early || h.k !== 'give');
     for (const r of remKinds(p)) {
+      if (early && r.k !== 'pray' && r.k !== 'check') continue;
       if (!s.rem[r.k] || (r.k === 'pray' && !dueOn(p, 'pray', d))) continue;
       if ((r.k === 'pray' || r.k === 'caf') && l.h?.[r.k]) continue;
       if ((r.k === 'open' || r.k === 'close' || r.k === 'lunch') && (l.stop || l.h?.ate || tooLight(p.body, s.weights))) continue;
       const ate = ateOn(s, d); if ((r.k === 'lunch' && (ate.began || mins(s.rem.lunchT!) >= ate.from)) || (r.k === 'open' && ate.began) || (r.k === 'close' && ate.ended)) continue;
-      if (r.k === 'check' && doneCount(s, d) === all) continue;
+      if (r.k === 'check' && list.every(h => l.h?.[h.k])) continue;
       const who = r.k === 'lunch' ? whoOn(s.prayers, today, diff(today, d)) : null;
-      const text = { lunch: [who ? `Pray for ${who.n}` : 'Pray at lunch time', 'You’d usually be eating now. Take a few minutes to pray.'], pray: ['Time to pray', everyday(p) ? 'Your prayer list is ready.' : `Day ${k + 1} of ${p.days}. ${p.why === 'health' ? 'Your prayer list is ready.' : 'Today’s passage is ' + passageFor(k + 1, p.days).ref + '.'}`], caf: ['Finish your caffeine', `Your cutoff is ${clock(mins(p.cut))}`], open: ['You can eat now', meal ? meal + '. Start small, then eat a full plate.' : 'Start small, then eat a full plate.'], close: ['30 minutes left to eat', 'Make sure you have had enough.'], check: ['How did today go?', 'Tick off what you did.'] }[r.k];
+      const text = { lunch: [who ? `Pray for ${who.n}` : 'Pray at lunch time', 'You’d usually be eating now. Take a few minutes to pray.'], pray: ['Time to pray', everyday(p) || early ? 'Your prayer list is ready.' : `Day ${k + 1} of ${p.days}. ${p.why === 'health' ? 'Your prayer list is ready.' : 'Today’s passage is ' + passageFor(k + 1, p.days).ref + '.'}`], caf: ['Finish your caffeine', `Your cutoff is ${clock(mins(p.cut))}`], open: ['You can eat now', meal ? meal + '. Start small, then eat a full plate.' : 'Start small, then eat a full plate.'], close: ['30 minutes left to eat', 'Make sure you have had enough.'], check: ['How did today go?', 'Tick off what you did.'] }[r.k];
       out.push({ at: dayDate(d, r.k === 'close' ? ate.to - 30 : r.at ?? mins(s.rem[r.t!]!)), title: text[0], body: text[1] });
     }
   }
