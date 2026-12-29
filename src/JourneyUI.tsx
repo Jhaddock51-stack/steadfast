@@ -56,6 +56,9 @@ export function LookBack({ s, from, to, words }: { s: State; from: string; to: s
 
 const SOURCES: [string, string][] = [['FDA: how much caffeine is too much', 'https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much'], ['USDA: safe cooking temperatures', 'https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart'], ['Mifflin-St Jeor energy estimate (AJCN, 1990)', 'https://pubmed.ncbi.nlm.nih.gov/2305711/'], ['Protein and keeping muscle while losing weight', 'https://pubmed.ncbi.nlm.nih.gov/23446962/'], ['USDA food composition data', 'https://fdc.nal.usda.gov/'], ['NIH StatPearls: the ketogenic diet', 'https://www.ncbi.nlm.nih.gov/books/NBK499830/']];
 const H2 = ({ children }: { children: string }) => <T v="h2" style={{ marginTop: 28, marginBottom: 8 }}>{children}</T>;
+// The public pages for the App Store. They live on the gh-pages branch of the repository.
+const SITE = 'https://jhaddock51-stack.github.io/steadfast/';
+const WebLink = ({ name, to }: { name: string; to: string }) => { const c = useTheme(); return <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => { Linking.openURL(to).catch(() => {}); }}><T color={c.on}>{name}</T></Pressable>; };
 const Dots = ({ items }: { items: string[] }) => <View style={{ gap: 9 }}>{items.map(r => <View key={r} style={{ flexDirection: 'row', gap: 10 }}><T dim>•</T><T style={{ flex: 1 }}>{r}</T></View>)}</View>;
 export function Help({ s, close }: { s: State; close: () => void }) {
   const c = useTheme(), i = useSafeAreaInsets(), p = s.plan!;
@@ -63,7 +66,9 @@ export function Help({ s, close }: { s: State; close: () => void }) {
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 + i.bottom }}>
       {isFood(p) ? <><H2>When to stop</H2><Dots items={["Eat if you feel faint, shaky or unwell. Don't drive or run machinery until it passes.", 'Get medical care for fainting, confusion, chest pain, a racing heartbeat or repeated vomiting.', "Check with a clinician if you start a new medicine, become pregnant or lose weight you didn't mean to."]} /></> : null}
       <H2>The basics</H2><Dots items={rules(p)} />
-      <H2>Your privacy</H2><T>Everything stays on this iPhone and in your own iCloud backup, if you use one. There is no account, and your plan, prayers and journal are never sent anywhere. {hasBible ? 'The words of a verse come from YouVersion, so the app tells YouVersion which verse and version to send. ' : ''}Opening a passage in the Bible app tells that app which passage to show. A backup file goes only where you send it.</T>
-      {isFood(p) ? <><H2>Sources</H2>{SOURCES.map(([n, u]) => <Pressable key={u} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => { Linking.openURL(u).catch(() => {}); }}><T color={c.on}>{n}</T></Pressable>)}</> : null}
+      <H2>Your privacy</H2><T>Your plan, prayers, journal and weight stay on this iPhone. There is no account, and none of it is ever sent to us. It is also kept out of iCloud backups, so before you change phones, save a backup under Plan and restore it on the new one. {hasBible ? 'The words of a verse come from YouVersion, so the app tells YouVersion which verse and version to send. ' : ''}Opening a passage in the Bible app tells that app which passage to show. A backup file goes only where you send it.</T>
+      <WebLink name="Read the privacy policy" to={SITE + 'privacy.html'} />
+      <H2>Contact</H2><T>Something not working, or an idea for the app?</T><WebLink name="Get support" to={SITE} />
+      {isFood(p) ? <><H2>Sources</H2>{SOURCES.map(([n, u]) => <WebLink key={u} name={n} to={u} />)}</> : null}
       <T v="s" dim style={{ marginTop: 14 }}>General guidance, not medical advice.</T></ScrollView></View></Modal>;
 }
