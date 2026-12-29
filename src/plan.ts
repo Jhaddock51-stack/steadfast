@@ -184,7 +184,7 @@ export function momentAt(s: State, at: Date): Moment {
 }
 
 /* ---- widget timelines ---- */
-export type CountdownProps = { phase: string; label: string; big: string; from: number; end: number; part: number; line: string; meal: string; day: number; total: number; main?: string; warm?: string };
+export type CountdownProps = { phase: string; label: string; big: string; from: number; end: number; part: number; line: string; meal: string; day: number; total: number; main?: string; warm?: string; short?: string; icon?: string };
 // The live countdown. iOS runs one for up to 8 hours, so it starts once the end is that near. null: nothing to count.
 export type LiveProps = { phase: string; label: string; from: number; end: number; line: string; meal: string; day: string; over: string; main: string; warm: string };
 export const LIVE_HOURS = 8;
@@ -196,6 +196,15 @@ export function liveNow(s: State, now = new Date()): LiveProps | null {
 }
 export type ChecklistProps = { day: string; title: string; items: { k: string; n: string }[]; done: Record<string, boolean>; base: Record<string, boolean>; light?: string; dark?: string };
 // iOS draws these ahead of time, so the widget stays right for the whole plan even if the app is never opened.
+const HOURLY = 2;
+// What stands inside the Lock Screen ring. An empty `short` means that the last hour is running, and the widget shows the clock itself.
+export function inRing(s: State, at: Date, now = at): { short: string; icon: string } {
+  const m = momentAt(s, at), left = m.end - at.getTime(), few = m.big.replace(/ of /, '/').replace(/ days?$/, 'd');
+  if (m.phase === 'fast' || m.phase === 'eat') return { icon: m.phase === 'eat' ? 'hourglass' : 'fork.knife', short: left <= 36e5 ? '' : diff(iso(now), iso(at)) < HOURLY ? Math.ceil(left / 36e5 - 0.5) + 'h' : clock(new Date(m.end).getHours() * 60 + new Date(m.end).getMinutes()).replace(/\s?[AP]M$/i, '') };
+  if (m.phase === 'prep') return { icon: 'calendar', short: few };
+  if (m.phase === 'rest') return s.plan && everyday(s.plan) ? { icon: 'checkmark', short: /\d/.test(few) ? few : 'Off' } : { icon: 'calendar', short: few };
+  return m.phase === 'paused' ? { icon: 'pause.fill', short: 'Off' } : m.phase === 'done' ? { icon: 'checkmark', short: 'Done' } : { icon: 'calendar', short: 'Set up' };
+}
 export function countdownEntries(s: State, now = new Date()): { date: Date; props: CountdownProps }[] {
   const times = new Set<number>([now.getTime()]), p = s.plan, c = paint(s.look, false);
   if (p) {
@@ -203,10 +212,12 @@ export function countdownEntries(s: State, now = new Date()): { date: Date; prop
     for (let d = t; diff(d, last) >= 0; d = add(d, 1)) {
       times.add(dayDate(d).getTime());
       if (isFood(p) && diff(p.start, d) >= 0 && diff(d, last) > 0) { const a = ateOn(s, d); times.add(dayDate(d, a.from).getTime()); times.add(dayDate(d, a.to).getTime()); }
-      if (!everyday(p) && diff(t, d) < 3 && diff(p.start, d) >= 0) for (let m = 120; m < 1440; m += 120) times.add(dayDate(d, m).getTime());
+      // Hour by hour for two days, changing at the half hour, so the number in the ring is always the nearest hour. The last hour runs by itself.
+      if (isFood(p) && diff(t, d) < HOURLY && diff(p.start, d) >= 0 && diff(d, last) > 0) { const a = ateOn(s, d), open = dayDate(d, a.from).getTime(), close = dayDate(d, a.to).getTime();
+        for (const [end, from] of [[open, open - 24 * 36e5], [close, open]]) { times.add(Math.max(from, end - 36e5)); for (let h = 1.5; end - h * 36e5 > from; h++) times.add(end - h * 36e5); } }
     }
   }
-  return [...times].filter(x => x >= now.getTime()).sort((a, b) => a - b).slice(0, 160).map(x => ({ date: new Date(x), props: { ...momentAt(s, new Date(x)), main: c.main, warm: c.eat } }));
+  return [...times].filter(x => x >= now.getTime()).sort((a, b) => a - b).slice(0, 160).map(x => ({ date: new Date(x), props: { ...momentAt(s, new Date(x)), ...inRing(s, new Date(x), now), main: c.main, warm: c.eat } }));
 }
 export function checklistEntries(s: State, now = new Date()): { date: Date; props: ChecklistProps }[] {
   const p = s.plan, t = iso(now), accent = { light: paint(s.look, false).on, dark: paint(s.look, true).on };
