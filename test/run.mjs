@@ -286,6 +286,13 @@ ok('the Lock Screen rings say what they count', () => {
   for (let k = 0; k < 40; k++) { const t = new Date(at('2027-01-05', 6).getTime() + k * 36e5 + 6e5), y = e.filter(z => z.date <= t).at(-1).props, left = (y.end - t.getTime()) / 36e5; if (y.short === '5:30') assert.ok(left > 12); else if (y.short) assert.ok(Math.abs(parseInt(y.short) - left) <= 0.51, t + ' ' + y.short + ' ' + left); else assert.ok(left <= 1); }
   assert.equal(P.inRing(s, at('2026-12-30', 9)).short, '5d'); const d = structuredClone(s); d.plan.mode = 'habits'; assert.deepEqual(P.inRing(d, at('2027-01-05', 9)), { short: '0/6', icon: 'checkmark' });
 });
+ok('reminders for the disciplines run before the fast starts', () => {
+  const s = state({}); s.rem = { ...s.rem, prayT: '08:20' }; const n = P.notesFor(s, at('2026-12-30', 8, 5)), day = d => n.filter(x => P.iso(x.at) === d).map(x => x.title + ' ' + x.at.getHours() + ':' + x.at.getMinutes());
+  assert.deepEqual(day('2026-12-30'), ['Time to pray 8:20', 'How did today go? 20:30']); assert.equal(n[0].body, 'Your prayer list is ready.'); assert.deepEqual(day('2027-01-03'), ['Time to pray 8:20', 'Your fast starts tomorrow 19:0', 'How did today go? 20:30']);
+  assert.ok(day('2027-01-04').includes('Time to pray 8:20') && day('2027-01-04').includes('You can eat now 17:30')); assert.match(n.find(x => P.iso(x.at) === '2027-01-04').body, /^Day 1 of/);
+  assert.ok(!P.notesFor({ ...s, log: { '2026-12-30': { h: { pray: true } } } }, at('2026-12-30', 8)).some(x => P.iso(x.at) === '2026-12-30' && x.title === 'Time to pray'));
+  assert.ok(!n.some(x => x.at < at('2027-01-04') && /eat|caffeine|lunch/i.test(x.title)));
+});
 ok('the clock change in March', () => { const s = state({ start: '2027-03-10' }), m = P.momentAt(s, at('2027-03-13', 20)); assert.equal(new Date(m.end).getHours(), 17); assert.equal(new Date(m.end).getMinutes(), 30); });
 ok('ticks from the widget reach the app, and the app wins nothing back', () => {
   let s = state({}, { log: { '2027-01-05': { h: { pray: true }, note: 'hi' } } }); const now = at('2027-01-05', 12), e = P.checklistEntries(s, now);
@@ -296,7 +303,7 @@ ok('ticks from the widget reach the app, and the app wins nothing back', () => {
   const later = P.harvest({ ...s, log: { ...s.log, '2027-01-05': { h: { water: false } } } }, again); assert.equal(later.log['2027-01-05'].h.water, false);
 });
 ok('reminders', () => {
-  const s = state(), all = P.notesFor(s, at('2026-12-22')); assert.equal(all.length, 60); assert.equal(all[0].title, 'Your fast starts tomorrow'); assert.equal(all[59].title, 'Open Take Up Daily'); assert.ok(all.every((x, k) => !k || x.at >= all[k - 1].at));
+  const s = state(), all = P.notesFor(s, at('2026-12-22')); assert.equal(all.length, 60); assert.equal(all[0].title, 'Time to pray'); assert.equal(all.filter(x => x.title === 'Your fast starts tomorrow').length, 1); assert.equal(all[59].title, 'Open Take Up Daily'); assert.ok(all.every((x, k) => !k || x.at >= all[k - 1].at));
   const day = l => P.notesFor({ ...s, log: { '2027-01-05': l } }, at('2027-01-05')).filter(x => P.iso(x.at) === '2027-01-05').map(x => x.title);
   assert.equal(day({}).length, 6); assert.ok(!day({ h: { ate: true } }).includes('You can eat now')); assert.ok(!day({ stop: true }).includes('30 minutes left to eat')); assert.ok(!day({ h: { pray: true, caf: true } }).includes('Time to pray'));
   assert.equal(P.notesFor(s, at('2027-01-25')).length, 0); assert.equal(P.notesFor({ ...s, rem: { ...s.rem, on: false } }, at('2027-01-05')).length, 0);
