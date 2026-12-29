@@ -4,7 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { readRef } from './verses';
 
-const KEY = process.env.EXPO_PUBLIC_YVP_APP_KEY || '', API = 'https://api.youversion.com/v1/bibles/', STORE = 'scripture.cache';
+// Only the first word counts, so a key that was pasted twice or with a space after it still works.
+const KEY = (process.env.EXPO_PUBLIC_YVP_APP_KEY || '').trim().split(/\s+/)[0], API = 'https://api.youversion.com/v1/bibles/', STORE = 'scripture.cache';
 export const hasBible = !!KEY;
 type Kept = Record<string, { v: string; until: number }>;
 let kept: Promise<Kept> | null = null; // read once, and shared by every request
